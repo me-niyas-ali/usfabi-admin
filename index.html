@@ -1,0 +1,1981 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Studio</title>
+
+  <!-- Fonts: Playfair Display & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Bootstrap 5.3 & Bootstrap Icons -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  />
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    rel="stylesheet"
+  />
+
+  <style>
+    :root {
+      /* Core Design Tokens */
+      --color-bg: #F8F6F1;
+      --color-surface: #FFFFFF;
+      --color-sidebar: #181715;
+      --color-sidebar-hover: #262420;
+      --color-sidebar-border: #2C2925;
+      --color-gold: #E5A910;
+      --color-gold-hover: #CC950B;
+      --color-crimson: #E3312F;
+      --color-crimson-hover: #C62523;
+
+      /* Text & Borders */
+      --color-text-primary: #1C1B19;
+      --color-text-secondary: #6E6A63;
+      --color-text-muted: #969087;
+      --color-border: #E5E0D8;
+      --color-border-strong: #CFC8BC;
+
+      /* Typography */
+      --font-heading: "Playfair Display", Georgia, serif;
+      --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+      /* Layout */
+      --sidebar-width: 264px;
+      --topbar-height: 64px;
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --shadow-sm: 0 2px 8px rgba(24, 23, 21, 0.05);
+      --shadow-md: 0 10px 28px rgba(24, 23, 21, 0.09);
+      --transition-base: 0.2s ease;
+
+      --bs-body-bg: var(--color-bg);
+      --bs-body-color: var(--color-text-primary);
+      --bs-body-font-family: var(--font-body);
+      --bs-border-color: var(--color-border);
+    }
+
+    html, body {
+      background-color: var(--color-bg);
+      color: var(--color-text-primary);
+      font-family: var(--font-body);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, h4, .font-heading {
+      font-family: var(--font-heading);
+      letter-spacing: -0.01em;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--color-gold);
+      outline-offset: 2px;
+    }
+
+    /* Fullscreen Boot Loader */
+    #bootLoader {
+      position: fixed;
+      inset: 0;
+      background-color: var(--color-sidebar);
+      color: #FFFFFF;
+      z-index: 2000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+    }
+
+    /* Auth View */
+    #authView {
+      min-height: 100vh;
+      background: radial-gradient(circle at top right, #2A2722 0%, var(--color-sidebar) 65%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .auth-card {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      width: 100%;
+      max-width: 440px;
+      padding: 2.25rem;
+    }
+
+    /* Admin Shell */
+    .admin-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .admin-sidebar {
+      width: var(--sidebar-width);
+      background-color: var(--color-sidebar);
+      color: #EAE6DF;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--color-sidebar-border);
+    }
+
+    @media (min-width: 992px) {
+      .admin-sidebar-desktop {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 1030;
+      }
+      .admin-main-wrap {
+        margin-left: var(--sidebar-width);
+        width: calc(100% - var(--sidebar-width));
+      }
+    }
+
+    @media (max-width: 991.98px) {
+      .admin-main-wrap {
+        width: 100%;
+      }
+    }
+
+    .sidebar-brand {
+      height: var(--topbar-height);
+      padding: 0 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      border-bottom: 1px solid var(--color-sidebar-border);
+    }
+
+    .sidebar-logo-img {
+      width: 34px;
+      height: 34px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid rgba(229, 169, 16, 0.4);
+    }
+
+    .sidebar-logo-fallback {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      background-color: var(--color-gold);
+      color: var(--color-sidebar);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-heading);
+      font-weight: 700;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    .sidebar-nav-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem 0.75rem;
+    }
+
+    .sidebar-section-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #8A847A;
+      padding: 0.75rem 0.75rem 0.35rem;
+      font-weight: 600;
+    }
+
+    .sidebar-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 0.6rem 0.8rem;
+      margin-bottom: 2px;
+      border-radius: var(--radius-md);
+      color: #CFCAC2;
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+      background: transparent;
+      border: none;
+      text-align: left;
+      transition: background-color var(--transition-base), color var(--transition-base);
+    }
+
+    .sidebar-link:hover {
+      background-color: var(--color-sidebar-hover);
+      color: #FFFFFF;
+    }
+
+    .sidebar-link.active {
+      background-color: rgba(229, 169, 16, 0.14);
+      color: var(--color-gold);
+    }
+
+    .sidebar-link i {
+      width: 20px;
+      font-size: 1rem;
+    }
+
+    .sidebar-badge {
+      font-size: 0.7rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 999px;
+      background-color: #2D2B27;
+      color: #D7D2C9;
+      font-weight: 600;
+    }
+
+    .sidebar-badge-gold {
+      background-color: var(--color-gold) !important;
+      color: var(--color-sidebar) !important;
+    }
+
+    .sidebar-footer {
+      padding: 0.9rem 1rem;
+      border-top: 1px solid var(--color-sidebar-border);
+      background-color: #131210;
+    }
+
+    /* Topbar */
+    .admin-topbar {
+      height: var(--topbar-height);
+      background-color: var(--color-surface);
+      border-bottom: 1px solid var(--color-border);
+      padding: 0 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 1020;
+    }
+
+    /* Cards & Buttons */
+    .admin-card {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-card {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 1.15rem 1.25rem;
+      box-shadow: var(--shadow-sm);
+      height: 100%;
+      transition: transform var(--transition-base), box-shadow var(--transition-base);
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .kpi-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      flex-shrink: 0;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--color-text-secondary);
+    }
+
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--color-text-primary);
+      line-height: 1.2;
+      margin-top: 0.25rem;
+    }
+
+    .btn-admin-dark {
+      background-color: var(--color-sidebar);
+      color: #FFFFFF;
+      border: 1px solid var(--color-sidebar);
+      font-weight: 500;
+    }
+
+    .btn-admin-dark:hover, .btn-admin-dark:focus {
+      background-color: #2D2B27;
+      border-color: #2D2B27;
+      color: #FFFFFF;
+    }
+
+    .btn-admin-gold {
+      background-color: var(--color-gold);
+      color: var(--color-sidebar);
+      border: 1px solid var(--color-gold);
+      font-weight: 600;
+    }
+
+    .btn-admin-gold:hover, .btn-admin-gold:focus {
+      background-color: var(--color-gold-hover);
+      border-color: var(--color-gold-hover);
+      color: var(--color-sidebar);
+    }
+
+    .btn-filter {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      color: var(--color-text-secondary);
+      font-size: 0.82rem;
+      font-weight: 500;
+    }
+
+    .btn-filter.active {
+      background-color: var(--color-sidebar);
+      border-color: var(--color-sidebar);
+      color: #FFFFFF;
+    }
+
+    /* Status Badges */
+    .status-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.28rem 0.6rem;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .status-Pending { background: #FFF4D6; color: #8A6100; }
+    .status-Confirmed { background: #E3F2FD; color: #0D47A1; }
+    .status-Shipped { background: #EDE7F6; color: #4527A0; }
+    .status-Delivered { background: #E8F5E9; color: #1B5E20; }
+    .status-Cancelled { background: #FFEBEE; color: #B71C1C; }
+
+    /* Tables */
+    .table-editorial th {
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--color-text-secondary);
+      font-weight: 600;
+      background-color: #FAF8F4;
+      border-bottom: 1px solid var(--color-border);
+      white-space: nowrap;
+    }
+
+    .table-editorial td {
+      font-size: 0.875rem;
+      vertical-align: middle;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    /* Skeleton Loader */
+    .skeleton {
+      background: linear-gradient(90deg, #ECE7DE 25%, #F5F2EC 50%, #ECE7DE 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: var(--radius-sm);
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Live indicator */
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #2E7D32;
+      display: inline-block;
+      box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.2);
+    }
+
+    /* Offcanvas dark theme override */
+    .offcanvas-admin {
+      background-color: var(--color-sidebar);
+      color: #EAE6DF;
+      width: var(--sidebar-width) !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== BOOT LOADER ==================== -->
+  <div id="bootLoader" role="status" aria-live="polite">
+    <div class="spinner-border" style="color: var(--color-gold); width: 2.5rem; height: 2.5rem;"></div>
+    <div class="small text-uppercase" style="letter-spacing: 0.14em; color: #CFCAC2;">
+      Verifying Admin Session...
+    </div>
+  </div>
+
+  <!-- ==================== PHASE 2: ADMIN AUTH VIEW ==================== -->
+  <section id="authView" class="d-none">
+    <div class="auth-card">
+      <div class="text-center mb-4">
+        <div class="d-inline-flex align-items-center justify-content-center mb-3"
+             style="width: 52px; height: 52px; border-radius: 12px; background: var(--color-sidebar); color: var(--color-gold);">
+          <i class="bi bi-shield-lock-fill fs-4"></i>
+        </div>
+        <h1 class="h3 mb-1" id="authStoreTitle">Admin Studio</h1>
+        <p class="text-secondary small mb-0">Authorized store administrators only</p>
+      </div>
+
+      <!-- Firebase Configuration Warning -->
+      <div id="firebaseConfigWarning" class="alert alert-warning small d-none" role="alert">
+        <div class="fw-semibold mb-1">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i> Firebase Configuration Required
+        </div>
+        Replace the placeholder values in <code>FIREBASE_CONFIG</code> inside <code>admin.html</code> with your Firebase Web App credentials before signing in.
+      </div>
+
+      <!-- Auth Alert Box -->
+      <div id="authAlert" class="alert small d-none" role="alert"></div>
+
+      <!-- Login Form -->
+      <form id="adminLoginForm" novalidate>
+        <div class="mb-3">
+          <label for="loginEmail" class="form-label small fw-semibold">Administrator Email</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-envelope"></i></span>
+            <input
+              type="email"
+              class="form-control"
+              id="loginEmail"
+              placeholder="admin@yourdomain.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+          <div class="invalid-feedback">Enter a valid administrator email address.</div>
+        </div>
+
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label for="loginPassword" class="form-label small fw-semibold mb-0">Password</label>
+            <button type="button" id="showResetBtn" class="btn btn-link btn-sm p-0 text-decoration-none" style="color: var(--color-text-secondary);">
+              Forgot password?
+            </button>
+          </div>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-key"></i></span>
+            <input
+              type="password"
+              class="form-control"
+              id="loginPassword"
+              placeholder="Enter password"
+              autocomplete="current-password"
+              minlength="6"
+              required
+            />
+            <button type="button" class="btn btn-outline-secondary" id="togglePasswordBtn" aria-label="Toggle password visibility">
+              <i class="bi bi-eye"></i>
+            </button>
+          </div>
+          <div class="invalid-feedback">Password must be at least 6 characters.</div>
+        </div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn btn-admin-dark w-100 py-2 mt-2">
+          <span class="btn-label">Sign In to Admin Studio</span>
+          <span class="spinner-border spinner-border-sm ms-2 d-none" role="status" aria-hidden="true"></span>
+        </button>
+      </form>
+
+      <!-- Forgot Password Form -->
+      <form id="resetPasswordForm" class="d-none" novalidate>
+        <p class="small text-secondary mb-3">
+          Enter your administrator email and we will send a Firebase password reset link.
+        </p>
+        <div class="mb-3">
+          <label for="resetEmail" class="form-label small fw-semibold">Administrator Email</label>
+          <input
+            type="email"
+            class="form-control"
+            id="resetEmail"
+            placeholder="admin@yourdomain.com"
+            autocomplete="email"
+            required
+          />
+          <div class="invalid-feedback">Enter a valid email address.</div>
+        </div>
+        <button type="submit" id="resetSubmitBtn" class="btn btn-admin-gold w-100 py-2 mb-2">
+          <span class="btn-label">Send Reset Link</span>
+          <span class="spinner-border spinner-border-sm ms-2 d-none" role="status" aria-hidden="true"></span>
+        </button>
+        <button type="button" id="backToLoginBtn" class="btn btn-outline-secondary w-100 btn-sm">
+          Back to Sign In
+        </button>
+      </form>
+
+      <div class="border-top mt-4 pt-3 text-center">
+        <small class="text-muted">
+          <i class="bi bi-lock-fill me-1"></i>
+          Role verified against <code>users/{uid}.role === "admin"</code>
+        </small>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PHASE 3: ADMIN SHELL ==================== -->
+  <div id="adminShell" class="admin-shell d-none">
+
+    <!-- Desktop Sidebar -->
+    <aside class="admin-sidebar admin-sidebar-desktop d-none d-lg-flex" aria-label="Admin navigation">
+      <div id="desktopSidebarMount" class="d-flex flex-column h-100"></div>
+    </aside>
+
+    <!-- Mobile Offcanvas Sidebar -->
+    <div class="offcanvas offcanvas-start offcanvas-admin d-lg-none" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
+      <div id="mobileSidebarMount" class="d-flex flex-column h-100"></div>
+    </div>
+
+    <!-- Main Workspace -->
+    <div class="admin-main-wrap d-flex flex-column min-vh-100">
+      <!-- Topbar -->
+      <header class="admin-topbar">
+        <div class="d-flex align-items-center gap-3">
+          <button
+            class="btn btn-outline-secondary btn-sm d-lg-none"
+            type="button"
+            data-bs-toggle="offcanvas"
+            data-bs-target="#mobileSidebar"
+            aria-controls="mobileSidebar"
+            aria-label="Open navigation menu"
+          >
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <div>
+            <h2 class="h5 mb-0 fw-semibold" id="topbarPageTitle">Dashboard</h2>
+            <div class="small text-secondary d-none d-sm-flex align-items-center gap-2">
+              <span class="live-dot"></span>
+              <span>Real-time Firestore sync active</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-3">
+          <span class="badge rounded-pill text-bg-light border text-secondary d-none d-md-inline-flex align-items-center gap-1 px-3 py-2" id="topbarAdminEmail">
+            <i class="bi bi-person-check-fill text-success"></i>
+            <span></span>
+          </span>
+          <button type="button" class="btn btn-outline-danger btn-sm js-logout-btn" title="Sign out">
+            <i class="bi bi-box-arrow-right me-1"></i>
+            <span class="d-none d-sm-inline">Logout</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Page Content -->
+      <main id="pageContainer" class="p-3 p-md-4 flex-grow-1"></main>
+    </div>
+  </div>
+
+  <!-- ==================== GLOBAL TOAST CONTAINER ==================== -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer" style="z-index: 2100;"></div>
+
+  <!-- ==================== GLOBAL CONFIRM DIALOG ==================== -->
+  <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title font-heading" id="confirmModalTitle">Confirm Action</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="confirmModalBody">Are you sure you want to continue?</div>
+        <div class="modal-footer border-top">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-danger btn-sm" id="confirmModalActionBtn">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap 5.3 Bundle & Chart.js 4.4 -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+  <!-- ==================== APPLICATION MODULE ==================== -->
+  <script type="module">
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      sendPasswordResetEmail,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      collection,
+      query,
+      orderBy,
+      onSnapshot,
+      addDoc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    /* =========================================================================
+       1. FIREBASE CONFIGURATION
+       Replace these placeholders with your Firebase Web App credentials.
+       (Real security is enforced by Firestore Security Rules & Cloud Functions.)
+    ========================================================================= */
+    const firebaseConfig = {
+      apiKey: "AIzaSyAV7EED0T_6Ss7GBub3LcdTUjTKBOZ2uio",
+      authDomain: "us-fabi-store.firebaseapp.com",
+      projectId: "us-fabi-store",
+      storageBucket: "us-fabi-store.firebasestorage.app",
+      messagingSenderId: "558884106591",
+      appId: "1:558884106591:web:5dcaea4c8ffe71d2e106ea"
+    };
+
+
+    const isFirebaseConfigured = Boolean(
+      FIREBASE_CONFIG.apiKey &&
+      FIREBASE_CONFIG.projectId &&
+      FIREBASE_CONFIG.appId &&
+      !FIREBASE_CONFIG.apiKey.startsWith("YOUR_") &&
+      !FIREBASE_CONFIG.projectId.startsWith("YOUR_")
+    );
+
+    let app = null;
+    let auth = null;
+    let db = null;
+
+    if (isFirebaseConfigured) {
+      app = getApps().length ? getApps()[0] : initializeApp(FIREBASE_CONFIG);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    }
+
+    /* =========================================================================
+       2. CENTRAL APPLICATION STATE
+    ========================================================================= */
+    const state = {
+      adminUser: null,
+      activeRoute: "dashboard",
+      dataLoaded: {
+        settings: false,
+        products: false,
+        orders: false,
+        coupons: false,
+        users: false
+      },
+      settings: {
+        storeName: "Admin Studio",
+        logoUrl: "",
+        currency: "INR",
+        currencySymbol: "₹",
+        freeShippingThreshold: 999,
+        flatShippingFee: 79
+      },
+      products: [],
+      orders: [],
+      coupons: [],
+      users: [],
+      dashboardFilter: {
+        preset: "30d", // today | yesterday | 7d | 30d | all | custom
+        startDate: "",
+        endDate: ""
+      },
+      charts: {
+        salesChart: null,
+        statusChart: null
+      },
+      unsubscribers: [],
+      interactiveLoginFlag: false
+    };
+
+    /* =========================================================================
+       3. NAVIGATION DEFINITION (ALL 15 ADMIN MODULES)
+    ========================================================================= */
+    const NAV_GROUPS = [
+      {
+        label: "Overview",
+        items: [
+          { id: "dashboard", title: "Dashboard", icon: "bi-grid-1x2-fill", phase: 3 }
+        ]
+      },
+      {
+        label: "Catalog",
+        items: [
+          { id: "products", title: "Products", icon: "bi-bag-fill", badgeKey: "products", phase: 4 },
+          { id: "inventory", title: "Inventory", icon: "bi-boxes", phase: 4 },
+          { id: "categories", title: "Categories", icon: "bi-tags-fill", phase: 4 },
+          { id: "brands", title: "Brands", icon: "bi-award-fill", phase: 4 }
+        ]
+      },
+      {
+        label: "Sales & Customers",
+        items: [
+          { id: "orders", title: "Orders", icon: "bi-receipt-cutoff", badgeKey: "pendingOrders", goldWhenPositive: true, phase: 5 },
+          { id: "coupons", title: "Coupons", icon: "bi-ticket-perforated-fill", badgeKey: "activeCoupons", phase: 6 },
+          { id: "customers", title: "Customers", icon: "bi-people-fill", badgeKey: "customers", phase: 6 },
+          { id: "returns", title: "Returns & Refunds", icon: "bi-arrow-return-left", phase: 11 },
+          { id: "reviews", title: "Reviews", icon: "bi-star-half", phase: 11 }
+        ]
+      },
+      {
+        label: "Storefront & Insights",
+        items: [
+          { id: "content", title: "Homepage / Content", icon: "bi-layout-text-window-reverse", phase: 7 },
+          { id: "reports", title: "Reports", icon: "bi-bar-chart-line-fill", phase: 11 },
+          { id: "notifications", title: "Notifications", icon: "bi-bell-fill", phase: 11 },
+          { id: "activity-logs", title: "Activity Logs", icon: "bi-clock-history", phase: 11 },
+          { id: "settings", title: "Settings", icon: "bi-gear-fill", phase: 7 }
+        ]
+      }
+    ];
+
+    /* =========================================================================
+       4. UTILITIES (XSS-SAFE RENDERING, FORMATTING, DATES, TOASTS)
+    ========================================================================= */
+    function escapeHtml(value) {
+      if (value === null || value === undefined) return "";
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatCurrency(amount) {
+      const symbol = state.settings.currencySymbol || "₹";
+      const num = Number(amount) || 0;
+      return `${symbol}${num.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+    }
+
+    function toDateObj(val) {
+      if (!val) return null;
+      if (typeof val.toDate === "function") return val.toDate();
+      if (val instanceof Date) return val;
+      const parsed = new Date(val);
+      return Number.isNaN(parsed.getTime()) ? null : parsed;
+    }
+
+    function formatDateShort(val) {
+      const d = toDateObj(val);
+      if (!d) return "—";
+      return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    }
+
+    function formatDateTime(val) {
+      const d = toDateObj(val);
+      if (!d) return "—";
+      return d.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function normalizePhone(raw) {
+      const digits = String(raw || "").replace(/\D/g, "");
+      if (digits.length === 10) return `+91${digits}`;
+      if (digits.length === 12 && digits.startsWith("91")) return `+${digits}`;
+      return digits ? `+${digits}` : "";
+    }
+
+    function getProductStockSummary(product) {
+      const sizes = product.sizes && typeof product.sizes === "object" ? product.sizes : {};
+      const entries = Object.entries(sizes).map(([size, qty]) => [size, Math.max(0, Number(qty) || 0)]);
+      const total = entries.reduce((sum, [, qty]) => sum + qty, 0);
+      const lowSizes = entries.filter(([, qty]) => qty > 0 && qty <= 3);
+      const outSizes = entries.filter(([, qty]) => qty === 0);
+      return { total, entries, lowSizes, outSizes };
+    }
+
+    function computeUnifiedCustomerCount() {
+      const uniqueKeys = new Set();
+      state.users.forEach((u) => {
+        if (u.role === "admin") return;
+        const phoneKey = normalizePhone(u.phone);
+        uniqueKeys.add(phoneKey || `uid:${u.id}`);
+      });
+      state.orders.forEach((o) => {
+        const phoneKey = normalizePhone(o.phone || o.whatsappNumber);
+        if (phoneKey) {
+          uniqueKeys.add(phoneKey);
+        } else if (o.customerId && o.customerId !== "GUEST") {
+          uniqueKeys.add(`uid:${o.customerId}`);
+        } else if (o.customerName) {
+          uniqueKeys.add(`guest:${o.customerName.toLowerCase()}`);
+        }
+      });
+      return uniqueKeys.size;
+    }
+
+    function computeActiveCouponCount() {
+      const now = new Date();
+      return state.coupons.filter((c) => {
+        if (!c.isActive) return false;
+        const exp = toDateObj(c.expiresAt);
+        if (exp && exp < now) return false;
+        const limit = Number(c.usageLimit) || 0;
+        const used = Number(c.usedCount) || 0;
+        if (limit > 0 && used >= limit) return false;
+        return true;
+      }).length;
+    }
+
+    function showToast(message, variant = "dark") {
+      const container = document.getElementById("toastContainer");
+      const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const bgClass =
+        variant === "success" ? "text-bg-success" :
+        variant === "danger" ? "text-bg-danger" :
+        variant === "warning" ? "text-bg-warning" : "text-bg-dark";
+
+      container.insertAdjacentHTML("beforeend", `
+        <div id="${id}" class="toast align-items-center ${bgClass} border-0" role="alert" aria-live="assertive" aria-atomic="true">
+          <div class="d-flex">
+            <div class="toast-body small fw-medium">${escapeHtml(message)}</div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+          </div>
+        </div>
+      `);
+      const el = document.getElementById(id);
+      const toast = new bootstrap.Toast(el, { delay: 3500 });
+      el.addEventListener("hidden.bs.toast", () => el.remove());
+      toast.show();
+    }
+
+    function showConfirmModal({ title, body, confirmText = "Confirm", confirmClass = "btn-danger", onConfirm }) {
+      const modalEl = document.getElementById("confirmModal");
+      document.getElementById("confirmModalTitle").textContent = title;
+      document.getElementById("confirmModalBody").textContent = body;
+      const btn = document.getElementById("confirmModalActionBtn");
+      btn.textContent = confirmText;
+      btn.className = `btn btn-sm ${confirmClass}`;
+
+      const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+      const clone = btn.cloneNode(true);
+      btn.parentNode.replaceChild(clone, btn);
+      clone.addEventListener("click", async () => {
+        modal.hide();
+        if (typeof onConfirm === "function") await onConfirm();
+      });
+      modal.show();
+    }
+
+    async function logAdminActivity(action, recordId = "", metadata = {}) {
+      if (!db || !state.adminUser) return;
+      try {
+        await addDoc(collection(db, "activity_logs"), {
+          adminUid: state.adminUser.uid,
+          adminEmail: state.adminUser.email || "",
+          action,
+          recordId,
+          metadata,
+          createdAt: serverTimestamp()
+        });
+      } catch (err) {
+        console.warn("Activity log skipped:", err.message);
+      }
+    }
+
+    /* =========================================================================
+       5. PHASE 2 — ADMIN AUTHENTICATION & ROLE VERIFICATION
+    ========================================================================= */
+    const bootLoader = document.getElementById("bootLoader");
+    const authView = document.getElementById("authView");
+    const adminShell = document.getElementById("adminShell");
+    const authAlert = document.getElementById("authAlert");
+    const loginForm = document.getElementById("adminLoginForm");
+    const resetForm = document.getElementById("resetPasswordForm");
+
+    function showAuthAlert(message, type = "danger") {
+      authAlert.className = `alert alert-${type} small`;
+      authAlert.textContent = message;
+      authAlert.classList.remove("d-none");
+    }
+
+    function clearAuthAlert() {
+      authAlert.classList.add("d-none");
+      authAlert.textContent = "";
+    }
+
+    function setButtonLoading(btn, isLoading) {
+      btn.disabled = isLoading;
+      const spinner = btn.querySelector(".spinner-border");
+      if (spinner) spinner.classList.toggle("d-none", !isLoading);
+    }
+
+    function showAuthScreen() {
+      bootLoader.classList.add("d-none");
+      adminShell.classList.add("d-none");
+      authView.classList.remove("d-none");
+    }
+
+    function showAdminWorkspace() {
+      bootLoader.classList.add("d-none");
+      authView.classList.add("d-none");
+      adminShell.classList.remove("d-none");
+    }
+
+    function unsubscribeAllListeners() {
+      state.unsubscribers.forEach((unsub) => {
+        try { unsub(); } catch (_) {}
+      });
+      state.unsubscribers = [];
+      Object.keys(state.dataLoaded).forEach((k) => { state.dataLoaded[k] = false; });
+      destroyDashboardCharts();
+    }
+
+    function mapAuthError(code) {
+      switch (code) {
+        case "auth/invalid-credential":
+        case "auth/wrong-password":
+        case "auth/user-not-found":
+          return "Invalid email or password.";
+        case "auth/too-many-requests":
+          return "Too many login attempts. Please wait a few minutes and try again.";
+        case "auth/network-request-failed":
+          return "Network error. Check your internet connection.";
+        default:
+          return "Authentication failed. Verify your credentials and Firebase setup.";
+      }
+    }
+
+    // Password visibility toggle
+    document.getElementById("togglePasswordBtn").addEventListener("click", () => {
+      const input = document.getElementById("loginPassword");
+      const icon = document.querySelector("#togglePasswordBtn i");
+      const isHidden = input.type === "password";
+      input.type = isHidden ? "text" : "password";
+      icon.className = isHidden ? "bi bi-eye-slash" : "bi bi-eye";
+    });
+
+    // Switch between Login and Forgot Password
+    document.getElementById("showResetBtn").addEventListener("click", () => {
+      clearAuthAlert();
+      loginForm.classList.add("d-none");
+      resetForm.classList.remove("d-none");
+      const typedEmail = document.getElementById("loginEmail").value.trim();
+      if (typedEmail) document.getElementById("resetEmail").value = typedEmail;
+    });
+
+    document.getElementById("backToLoginBtn").addEventListener("click", () => {
+      clearAuthAlert();
+      resetForm.classList.add("d-none");
+      loginForm.classList.remove("d-none");
+    });
+
+    // Login Submit
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAuthAlert();
+
+      if (!isFirebaseConfigured) {
+        showAuthAlert("Configure FIREBASE_CONFIG in admin.html first.", "warning");
+        return;
+      }
+
+      if (!loginForm.checkValidity()) {
+        loginForm.classList.add("was-validated");
+        return;
+      }
+
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      const submitBtn = document.getElementById("loginSubmitBtn");
+
+      setButtonLoading(submitBtn, true);
+      state.interactiveLoginFlag = true;
+
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        // Role verification proceeds automatically inside onAuthStateChanged
+      } catch (err) {
+        state.interactiveLoginFlag = false;
+        showAuthAlert(mapAuthError(err.code), "danger");
+      } finally {
+        setButtonLoading(submitBtn, false);
+      }
+    });
+
+    // Password Reset Submit
+    resetForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAuthAlert();
+
+      if (!isFirebaseConfigured) {
+        showAuthAlert("Configure FIREBASE_CONFIG in admin.html first.", "warning");
+        return;
+      }
+
+      if (!resetForm.checkValidity()) {
+        resetForm.classList.add("was-validated");
+        return;
+      }
+
+      const email = document.getElementById("resetEmail").value.trim();
+      const submitBtn = document.getElementById("resetSubmitBtn");
+      setButtonLoading(submitBtn, true);
+
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showAuthAlert("Password reset link sent. Check your inbox and spam folder.", "success");
+        resetForm.classList.add("d-none");
+        loginForm.classList.remove("d-none");
+      } catch (err) {
+        showAuthAlert(mapAuthError(err.code), "danger");
+      } finally {
+        setButtonLoading(submitBtn, false);
+      }
+    });
+
+    // Logout handler (attached to both topbar & sidebar buttons via delegation)
+    document.addEventListener("click", (e) => {
+      const logoutBtn = e.target.closest(".js-logout-btn");
+      if (!logoutBtn) return;
+
+      showConfirmModal({
+        title: "Sign Out",
+        body: "End your Admin Studio session and close all live database listeners?",
+        confirmText: "Sign Out",
+        confirmClass: "btn-dark",
+        onConfirm: async () => {
+          unsubscribeAllListeners();
+          state.adminUser = null;
+          if (auth) await signOut(auth);
+          showToast("Signed out safely.", "dark");
+        }
+      });
+    });
+
+    /* =========================================================================
+       6. REAL-TIME FIRESTORE LISTENERS (ATTACHED ONLY AFTER ADMIN VERIFICATION)
+    ========================================================================= */
+    function startRealtimeListeners() {
+      unsubscribeAllListeners();
+
+      // 1. Dynamic Store Settings
+      const unsubSettings = onSnapshot(
+        doc(db, "settings", "store"),
+        (snap) => {
+          if (snap.exists()) {
+            state.settings = { ...state.settings, ...snap.data() };
+          }
+          state.dataLoaded.settings = true;
+          document.title = `${state.settings.storeName || "Admin Studio"} — Admin`;
+          renderSidebars();
+          renderActiveRoute();
+        },
+        (err) => showToast(`Settings sync error: ${err.message}`, "danger")
+      );
+
+      // 2. Products
+      const unsubProducts = onSnapshot(
+        query(collection(db, "products"), orderBy("createdAt", "desc")),
+        (snap) => {
+          state.products = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          state.dataLoaded.products = true;
+          updateSidebarBadges();
+          if (state.activeRoute === "dashboard") renderDashboard();
+        },
+        (err) => showToast(`Products sync error: ${err.message}`, "danger")
+      );
+
+      // 3. Orders
+      const unsubOrders = onSnapshot(
+        query(collection(db, "orders"), orderBy("createdAt", "desc")),
+        (snap) => {
+          state.orders = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          state.dataLoaded.orders = true;
+          updateSidebarBadges();
+          if (state.activeRoute === "dashboard") renderDashboard();
+        },
+        (err) => showToast(`Orders sync error: ${err.message}`, "danger")
+      );
+
+      // 4. Coupons
+      const unsubCoupons = onSnapshot(
+        collection(db, "coupons"),
+        (snap) => {
+          state.coupons = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          state.dataLoaded.coupons = true;
+          updateSidebarBadges();
+        },
+        (err) => showToast(`Coupons sync error: ${err.message}`, "danger")
+      );
+
+      // 5. Users
+      const unsubUsers = onSnapshot(
+        collection(db, "users"),
+        (snap) => {
+          state.users = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          state.dataLoaded.users = true;
+          updateSidebarBadges();
+          if (state.activeRoute === "dashboard") renderDashboard();
+        },
+        (err) => showToast(`Customers sync error: ${err.message}`, "danger")
+      );
+
+      state.unsubscribers.push(unsubSettings, unsubProducts, unsubOrders, unsubCoupons, unsubUsers);
+    }
+
+    /* =========================================================================
+       7. PHASE 3 — ADMIN SHELL & LIVE SIDEBAR RENDERING
+    ========================================================================= */
+    function getBadgeValues() {
+      return {
+        products: state.products.length,
+        pendingOrders: state.orders.filter((o) => o.status === "Pending").length,
+        activeCoupons: computeActiveCouponCount(),
+        customers: computeUnifiedCustomerCount()
+      };
+    }
+
+    function buildSidebarHtml(isMobile = false) {
+      const storeName = state.settings.storeName || "Admin Studio";
+      const logoUrl = state.settings.logoUrl || "";
+      const initial = storeName.trim().charAt(0).toUpperCase() || "A";
+      const badges = getBadgeValues();
+      const adminEmail = state.adminUser ? state.adminUser.email : "";
+
+      const navHtml = NAV_GROUPS.map((group) => `
+        <div class="sidebar-section-label">${escapeHtml(group.label)}</div>
+        ${group.items.map((item) => {
+          const isActive = state.activeRoute === item.id;
+          let badgeHtml = "";
+          if (item.badgeKey) {
+            const count = badges[item.badgeKey] || 0;
+            const goldClass = item.goldWhenPositive && count > 0 ? "sidebar-badge-gold" : "";
+            badgeHtml = `<span class="sidebar-badge ${goldClass}" data-badge-key="${item.badgeKey}">${count}</span>`;
+          }
+          return `
+            <button
+              type="button"
+              class="sidebar-link ${isActive ? "active" : ""}"
+              data-route="${item.id}"
+              ${isMobile ? 'data-bs-dismiss="offcanvas"' : ""}
+            >
+              <span class="d-flex align-items-center gap-2">
+                <i class="bi ${item.icon}"></i>
+                <span>${escapeHtml(item.title)}</span>
+              </span>
+              ${badgeHtml}
+            </button>
+          `;
+        }).join("")}
+      `).join("");
+
+      return `
+        <div class="sidebar-brand justify-content-between">
+          <div class="d-flex align-items-center gap-2 overflow-hidden">
+            ${logoUrl
+              ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(storeName)} logo" class="sidebar-logo-img" onerror="this.style.display='none'" />`
+              : `<div class="sidebar-logo-fallback">${escapeHtml(initial)}</div>`
+            }
+            <div class="text-truncate">
+              <div class="font-heading fw-semibold text-white text-truncate" style="font-size: 1.05rem;">
+                ${escapeHtml(storeName)}
+              </div>
+              <div style="font-size: 0.68rem; color: var(--color-gold); letter-spacing: 0.08em;">ADMIN STUDIO</div>
+            </div>
+          </div>
+          ${isMobile ? '<button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>' : ""}
+        </div>
+
+        <nav class="sidebar-nav-scroll">${navHtml}</nav>
+
+        <div class="sidebar-footer">
+          <div class="small text-truncate text-white-50 mb-2" title="${escapeHtml(adminEmail)}">
+            <i class="bi bi-person-circle me-1 text-warning"></i>
+            ${escapeHtml(adminEmail)}
+          </div>
+          <button type="button" class="btn btn-outline-light btn-sm w-100 js-logout-btn">
+            <i class="bi bi-box-arrow-right me-1"></i> Sign Out
+          </button>
+        </div>
+      `;
+    }
+
+    function renderSidebars() {
+      document.getElementById("desktopSidebarMount").innerHTML = buildSidebarHtml(false);
+      document.getElementById("mobileSidebarMount").innerHTML = buildSidebarHtml(true);
+    }
+
+    function updateSidebarBadges() {
+      const badges = getBadgeValues();
+      document.querySelectorAll("[data-badge-key]").forEach((el) => {
+        const key = el.getAttribute("data-badge-key");
+        const count = badges[key] || 0;
+        el.textContent = count;
+        if (key === "pendingOrders") {
+          el.classList.toggle("sidebar-badge-gold", count > 0);
+        }
+      });
+    }
+
+    // Hash-based navigation (safe for GitHub Pages single-file refresh)
+    function getRouteFromHash() {
+      const raw = window.location.hash.replace(/^#\/?/, "").trim();
+      const allRoutes = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
+      return allRoutes.includes(raw) ? raw : "dashboard";
+    }
+
+    function navigateTo(routeId) {
+      state.activeRoute = routeId;
+      if (window.location.hash !== `#${routeId}`) {
+        window.location.hash = `#${routeId}`;
+      }
+      renderSidebars();
+      renderActiveRoute();
+    }
+
+    document.addEventListener("click", (e) => {
+      const link = e.target.closest(".sidebar-link[data-route]");
+      if (!link) return;
+      navigateTo(link.getAttribute("data-route"));
+    });
+
+    window.addEventListener("hashchange", () => {
+      if (!state.adminUser) return;
+      state.activeRoute = getRouteFromHash();
+      renderSidebars();
+      renderActiveRoute();
+    });
+
+    /* =========================================================================
+       8. PHASE 3 — DYNAMIC DASHBOARD & CHART.JS
+    ========================================================================= */
+    function destroyDashboardCharts() {
+      if (state.charts.salesChart) {
+        state.charts.salesChart.destroy();
+        state.charts.salesChart = null;
+      }
+      if (state.charts.statusChart) {
+        state.charts.statusChart.destroy();
+        state.charts.statusChart = null;
+      }
+    }
+
+    function getDateRangeBounds() {
+      const now = new Date();
+      const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+      const endOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+      const { preset, startDate, endDate } = state.dashboardFilter;
+
+      if (preset === "today") {
+        return { start: startOfDay(now), end: endOfDay(now) };
+      }
+      if (preset === "yesterday") {
+        const y = new Date(now);
+        y.setDate(y.getDate() - 1);
+        return { start: startOfDay(y), end: endOfDay(y) };
+      }
+      if (preset === "7d") {
+        const s = new Date(now);
+        s.setDate(s.getDate() - 6);
+        return { start: startOfDay(s), end: endOfDay(now) };
+      }
+      if (preset === "30d") {
+        const s = new Date(now);
+        s.setDate(s.getDate() - 29);
+        return { start: startOfDay(s), end: endOfDay(now) };
+      }
+      if (preset === "custom" && startDate && endDate) {
+        return {
+          start: startOfDay(new Date(startDate)),
+          end: endOfDay(new Date(endDate))
+        };
+      }
+      return { start: null, end: null }; // all time
+    }
+
+    function filterOrdersByDate(orders) {
+      const { start, end } = getDateRangeBounds();
+      if (!start || !end) return orders;
+      return orders.filter((o) => {
+        const dt = toDateObj(o.createdAt);
+        if (!dt) return false;
+        return dt >= start && dt <= end;
+      });
+    }
+
+    function renderDashboardSkeleton() {
+      return `
+        <div class="row g-3 mb-4">
+          ${Array.from({ length: 8 }).map(() => `
+            <div class="col-6 col-xl-3">
+              <div class="kpi-card">
+                <div class="skeleton mb-2" style="height: 14px; width: 55%;"></div>
+                <div class="skeleton" style="height: 28px; width: 70%;"></div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+        <div class="row g-3">
+          <div class="col-lg-8"><div class="admin-card p-4"><div class="skeleton" style="height: 260px;"></div></div></div>
+          <div class="col-lg-4"><div class="admin-card p-4"><div class="skeleton" style="height: 260px;"></div></div></div>
+        </div>
+      `;
+    }
+
+    function renderDashboard() {
+      const container = document.getElementById("pageContainer");
+      const isLoading = !state.dataLoaded.orders || !state.dataLoaded.products;
+
+      if (isLoading) {
+        container.innerHTML = renderDashboardSkeleton();
+        return;
+      }
+
+      const filteredOrders = filterOrdersByDate(state.orders);
+      const activeOrders = filteredOrders.filter((o) => o.status !== "Cancelled");
+      const cancelledOrders = filteredOrders.filter((o) => o.status === "Cancelled");
+
+      // Revenue Accounting (Active Revenue excludes Cancelled orders)
+      const totalRevenue = filteredOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+      const activeRevenue = activeOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+      const grossSales = activeOrders.reduce((sum, o) => sum + (Number(o.subtotal) || Number(o.total) || 0), 0);
+      const totalDiscounts = activeOrders.reduce((sum, o) => sum + (Number(o.discountAmount) || 0), 0);
+      const totalShipping = activeOrders.reduce((sum, o) => sum + (Number(o.shippingFee) || 0), 0);
+      const cancelledRevenue = cancelledOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+
+      // Live Inventory Alerts
+      let lowStockProducts = [];
+      let outOfStockProducts = [];
+      state.products.forEach((p) => {
+        const stock = getProductStockSummary(p);
+        if (stock.total === 0) {
+          outOfStockProducts.push({ product: p, stock });
+        } else if (stock.lowSizes.length > 0 || stock.total <= 3) {
+          lowStockProducts.push({ product: p, stock });
+        }
+      });
+
+      const pendingCount = state.orders.filter((o) => o.status === "Pending").length;
+      const totalCustomers = computeUnifiedCustomerCount();
+
+      // Best-Selling Products (from active orders in range)
+      const sellerMap = new Map();
+      activeOrders.forEach((order) => {
+        (order.items || []).forEach((item) => {
+          const key = item.productId || item.title;
+          const prev = sellerMap.get(key) || {
+            title: item.title || "Product",
+            imageUrl: item.imageUrl || "",
+            units: 0,
+            revenue: 0
+          };
+          const qty = Number(item.quantity) || 1;
+          prev.units += qty;
+          prev.revenue += (Number(item.price) || 0) * qty;
+          sellerMap.set(key, prev);
+        });
+      });
+      const bestSellers = Array.from(sellerMap.values())
+        .sort((a, b) => b.units - a.units)
+        .slice(0, 5);
+
+      // Recent Customers (registered + guest)
+      const customerActivityMap = new Map();
+      state.users
+        .filter((u) => u.role !== "admin")
+        .forEach((u) => {
+          const key = normalizePhone(u.phone) || `uid:${u.id}`;
+          customerActivityMap.set(key, {
+            name: u.name || u.email || "Registered Customer",
+            contact: u.phone || u.email || "—",
+            type: "Registered",
+            date: toDateObj(u.createdAt)
+          });
+        });
+      state.orders.forEach((o) => {
+        const key = normalizePhone(o.phone) || `order:${o.id}`;
+        const orderDate = toDateObj(o.createdAt);
+        const existing = customerActivityMap.get(key);
+        if (!existing) {
+          customerActivityMap.set(key, {
+            name: o.customerName || "Guest Shopper",
+            contact: o.phone || "—",
+            type: o.customerId === "GUEST" ? "Guest" : "Registered",
+            date: orderDate
+          });
+        } else if (orderDate && (!existing.date || orderDate > existing.date)) {
+          existing.date = orderDate;
+        }
+      });
+      const recentCustomers = Array.from(customerActivityMap.values())
+        .sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0))
+        .slice(0, 5);
+
+      const recentOrders = filteredOrders.slice(0, 6);
+      const stockAlerts = [...outOfStockProducts, ...lowStockProducts].slice(0, 6);
+      const { preset, startDate, endDate } = state.dashboardFilter;
+
+      container.innerHTML = `
+        <!-- Date Filter Bar -->
+        <div class="admin-card p-3 mb-4">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-1" role="group" aria-label="Dashboard date range">
+              ${[
+                ["today", "Today"],
+                ["yesterday", "Yesterday"],
+                ["7d", "Last 7 Days"],
+                ["30d", "Last 30 Days"],
+                ["all", "All Time"]
+              ].map(([key, label]) => `
+                <button type="button" class="btn btn-sm btn-filter js-date-preset ${preset === key ? "active" : ""}" data-preset="${key}">
+                  ${label}
+                </button>
+              `).join("")}
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <input type="date" id="customStartDate" class="form-control form-control-sm" style="width: auto;" value="${escapeHtml(startDate)}" aria-label="Start date" />
+              <span class="small text-secondary">to</span>
+              <input type="date" id="customEndDate" class="form-control form-control-sm" style="width: auto;" value="${escapeHtml(endDate)}" aria-label="End date" />
+              <button type="button" id="applyCustomDateBtn" class="btn btn-sm btn-admin-gold">Apply</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8 Live KPI Cards -->
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-xl-3">
+            <div class="kpi-card">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="kpi-label">Active Revenue</div>
+                  <div class="kpi-value">${escapeHtml(formatCurrency(activeRevenue))}</div>
+                  <div class="small text-secondary mt-1">Excludes cancelled</div>
+                </div>
+                <div class="kpi-icon" style="background: rgba(229, 169, 16, 0.16); color: #A67800;">
+                  <i class="bi bi-currency-rupee"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-xl-3">
+            <div class="kpi-card">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="kpi-label">Total Revenue</div>
+                  <div class="kpi-value">${escapeHtml(formatCurrency(totalRevenue))}</div>
+                  <div class="small text-secondary mt-1">All orders in range</div>
+                </div>
+                <div class="kpi-icon" style="background: #EFECE6; color: var(--color-sidebar);">
+                  <i class="bi bi-graph-up-arrow"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-xl-3">
+            <div class="kpi-card">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="kpi-label">Total Orders</div>
+                  <div class="kpi-value">${filteredOrders.length}</div>
+                  <div class="small text-secondary mt-1">${activeOrders.length} active · ${cancelledOrders.length} cancelled</div>
+                </div>
+                <div class="kpi-icon" style="background: #E3F2FD; color: #0D47A1;">
+                  <i class="bi bi-receipt"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-xl-3">
+            <div class="kpi-card">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="kpi-label">Pending Orders</div>
+                  <div class="kpi-value" style="color: ${pendingCount > 0 ? "#B37F00" : "inherit"};">${pendingCount}</div>
+                  <div class="small text-secondary mt-1">Awaiting confirmation</div>
+                </div>
+                <div class="kpi-icon" style="background: #FFF4D6; color: #9A6D00;">
+                  <i class="bi bi-hourglass-split"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-xl-3">
+            <div class="kpi-card">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="kpi-label">Total Products</div>
+                  <div class="kpi-value">${state.products.length}</div>
+                  <div class="small text-secondary mt-1">${state.products.filter((p) => p.isActive).length} published</div>
+                </div>
+                <div class="kpi-icon" style="background: #EDE7F6; color: #4527A0;">
+                  <i class="bi bi-bag"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-xl-3">
+            <div class="kpi-card">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="kpi-label">Total Customers</div>
+                  <div class="kpi-value">${totalCustomers}</div>
+                  <div class="small text-secondary mt-1">Registered & guest</div>
+                </div>
+                <div class="kpi-icon" style="background: #E8F5E9; color: #1B5E20;">
+                  <i class="bi bi-people"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-xl-3">
+            <div class="kpi-card">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="kpi-label">Low Stock</div>
+                  <div class="kpi-value" style="color: ${lowStockProducts.length > 0 ? "#C27803" : "inherit"};">${lowStockProducts.length}</div>
+                  <div class="small text-secondary mt-1">Size stock 3 or fewer</div>
+                </div>
+                <div class="kpi-icon" style="background: #FFF3E0; color: #E65100;">
+                  <i class="bi bi-exclamation-triangle"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 col-xl-3">
+            <div class="kpi-card">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="kpi-label">Out of Stock</div>
+                  <div class="kpi-value" style="color: ${outOfStockProducts.length > 0 ? "var(--color-crimson)" : "inherit"};">${outOfStockProducts.length}</div>
+                  <div class="small text-secondary mt-1">Zero total inventory</div>
+                </div>
+                <div class="kpi-icon" style="background: #FFEBEE; color: var(--color-crimson);">
+                  <i class="bi bi-x-octagon"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="row g-3 mb-4">
+          <div class="col-lg-8">
+            <div class="admin-card p-3 p-md-4 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                  <h3 class="h6 mb-0 fw-semibold">Sales Overview</h3>
+                  <small class="text-secondary">Active daily revenue (excluding cancelled orders)</small>
+                </div>
+              </div>
+              <div style="height: 270px; position: relative;">
+                <canvas id="salesOverviewChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-4">
+            <div class="admin-card p-3 p-md-4 h-100 d-flex flex-column">
+              <h3 class="h6 mb-1 fw-semibold">Order Status Summary</h3>
+              <small class="text-secondary mb-3">Distribution in selected range</small>
+              <div class="flex-grow-1 d-flex align-items-center justify-content-center" style="min-height: 220px; position: relative;">
+                <canvas id="orderStatusChart"></canvas>
+              </div>
+              <div class="border-top pt-3 mt-3 small">
+                <div class="d-flex justify-content-between mb-1">
+                  <span class="text-secondary">Gross Active Sales</span>
+                  <span class="fw-semibold">${escapeHtml(formatCurrency(grossSales))}</span>
+                </div>
+                <div class="d-flex justify-content-between mb-1">
+                  <span class="text-secondary">Coupon Discounts</span>
+                  <span class="text-danger">-${escapeHtml(formatCurrency(totalDiscounts))}</span>
+                </div>
+                <div class="d-flex justify-content-between mb-1">
+                  <span class="text-secondary">Shipping Collected</span>
+                  <span>${escapeHtml(formatCurrency(totalShipping))}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                  <span class="text-secondary">Cancelled Value</span>
+                  <span class="text-muted">${escapeHtml(formatCurrency(cancelledRevenue))}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Orders & Low-Stock Alerts -->
+        <div class="row g-3 mb-4">
+          <div class="col-lg-7">
+            <div class="admin-card overflow-hidden h-100">
+              <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+                <h3 class="h6 mb-0 fw-semibold">Recent Orders</h3>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="orders">View All</button>
+              </div>
+              ${recentOrders.length === 0 ? `
+                <div class="p-4 text-center text-secondary small">
+                  <i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>
+                  No orders recorded in this date range yet.
+                </div>
+              ` : `
+                <div class="table-responsive">
+                  <table class="table table-editorial mb-0">
+                    <thead>
+                      <tr>
+                        <th>Order ID</th>
+                        <th>Customer</th>
+                        <th>Payment</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${recentOrders.map((o) => `
+                        <tr>
+                          <td class="fw-semibold">${escapeHtml(o.orderId || o.id)}</td>
+                          <td>
+                            <div>${escapeHtml(o.customerName || "Guest")}</div>
+                            <small class="text-secondary">${escapeHtml(formatDateTime(o.createdAt))}</small>
+                          </td>
+                          <td><span class="badge text-bg-light border">${escapeHtml(o.paymentMethod || "—")}</span></td>
+                          <td class="fw-semibold">${escapeHtml(formatCurrency(o.total))}</td>
+                          <td><span class="status-pill status-${escapeHtml(o.status || "Pending")}">${escapeHtml(o.status || "Pending")}</span></td>
+                        </tr>
+                      `).join("")}
+                    </tbody>
+                  </table>
+                </div>
+              `}
+            </div>
+          </div>
+
+          <div class="col-lg-5">
+            <div class="admin-card overflow-hidden h-100">
+              <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+                <h3 class="h6 mb-0 fw-semibold">Low & Out-of-Stock Alerts</h3>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="inventory">Manage Stock</button>
+              </div>
+              ${stockAlerts.length === 0 ? `
+                <div class="p-4 text-center text-secondary small">
+                  <i class="bi bi-check2-circle fs-3 d-block mb-2 text-success opacity-75"></i>
+                  All products are well stocked.
+                </div>
+              ` : `
+                <div class="list-group list-group-flush">
+                  ${stockAlerts.map(({ product, stock }) => {
+                    const isOut = stock.total === 0;
+                    const sizeDetails = isOut
+                      ? "All sizes sold out"
+                      : stock.lowSizes.map(([sz, q]) => `${sz}: ${q}`).join(", ") || `Total left: ${stock.total}`;
+                    return `
+                      <div class="list-group-item d-flex justify-content-between align-items-center py-2.5">
+                        <div class="overflow-hidden me-2">
+                          <div class="fw-medium small text-truncate">${escapeHtml(product.title)}</div>
+                          <div class="text-secondary" style="font-size: 0.75rem;">
+                            ${escapeHtml(product.color || "—")} · ${escapeHtml(sizeDetails)}
+                          </div>
+                        </div>
+                        <span class="badge ${isOut ? "text-bg-danger" : "text-bg-warning"}">
+                          ${isOut ? "Out" : `${stock.total} left`}
+                        </span>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+
+        <!-- Best-Selling Products & Recent Customers -->
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <div class="admin-card overflow-hidden h-100">
+              <div class="p-3 border-bottom">
+                <h3 class="h6 mb-0 fw-semibold">Best-Selling Products</h3>
+              </div>
+              ${bestSellers.length === 0 ? `
+                <div class="p-4 text-center text-secondary small">No product sales in this period yet.</div>
+              ` : `
+                <div class="list-group list-group-flush">
+                  ${bestSellers.map((item, idx) => `
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                      <div class="d-flex align-items-center gap-2 overflow-hidden">
+                        <span class="badge text-bg-dark">${idx + 1}</span>
+                        <span class="small fw-medium text-truncate">${escapeHtml(item.title)}</span>
+                      </div>
+                      <div class="text-end flex-shrink-0 ms-2">
+                        <div class="small fw-semibold">${escapeHtml(formatCurrency(item.revenue))}</div>
+                        <div class="text-secondary" style="font-size: 0.72rem;">${item.units} units</div>
+                      </div>
+                    </div>
+                  `).join("")}
+                </div>
+              `}
+            </div>
+          </div>
+
+          <div class="col-lg-6">
+            <div class="admin-card overflow-hidden h-100">
+              <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+                <h3 class="h6 mb-0 fw-semibold">Recent Customers</h3>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="customers">Directory</button>
+              </div>
+              ${recentCustomers.length === 0 ? `
+                <div class="p-4 text-center text-secondary small">No customer activity recorded yet.</div>
+              ` : `
+                <div class="list-group list-group-flush">
+                  ${recentCustomers.map((c) => `
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                      <div class="overflow-hidden me-2">
+                        <div class="small fw-medium text-truncate">${escapeHtml(c.name)}</div>
+                        <div class="text-secondary" style="font-size: 0.75rem;">${escapeHtml(c.contact)}</div>
+                      </div>
+                      <div class="text-end flex-shrink-0">
+                        <span class="badge ${c.type === "Registered" ? "text-bg-dark" : "text-bg-light border"}">${c.type}</span>
+                        <div class="text-secondary mt-1" style="font-size: 0.7rem;">${escapeHtml(formatDateShort(c.date))}</div>
+                      </div>
+                    </div>
+                  `).join("")}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Bind dashboard filter controls
+      container.querySelectorAll(".js-date-preset").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.dashboardFilter.preset = btn.getAttribute("data-preset");
+          renderDashboard();
+        });
+      });
+
+      document.getElementById("applyCustomDateBtn").addEventListener("click", () => {
+        const s = document.getElementById("customStartDate").value;
+        const e = document.getElementById("customEndDate").value;
+        if (!s || !e) {
+          showToast("Select both start and end dates.", "warning");
+          return;
+        }
+        if (new Date(s) > new Date(e)) {
+          showToast("Start date cannot be after end date.", "warning");
+          return;
+        }
+        state.dashboardFilter = { preset: "custom", startDate: s, endDate: e };
+        renderDashboard();
+      });
+
+      container.querySelectorAll("[data-jump]").forEach((btn) => {
+        btn.addEventListener("click", () => navigateTo(btn.getAttribute("data-jump")));
+      });
+
+      renderDashboardCharts(activeOrders, filteredOrders);
+    }
+
+    function renderDashboardCharts(activeOrders, allFilteredOrders) {
+      destroyDashboardCharts();
+
+      // 1. Sales Overview (group active revenue by YYYY-MM-DD)
+      const dailyMap = new Map();
+      activeOrders.forEach((o) => {
+        const d = toDateObj(o.createdAt);
+        if (!d) return;
+        const key = d.toISOString().slice(0, 10);
+        dailyMap.set(key, (dailyMap.get(key) || 0) + (Number(o.total) || 0));
+      });
+
+      const sortedDays = Array.from(dailyMap.keys()).sort();
+      const labels = sortedDays.length
+        ? sortedDays.map((k) => formatDateShort(new Date(`${k}T00:00:00`)))
+        : ["No sales yet"];
+      const values = sortedDays.length ? sortedDays.map((k) => dailyMap.get(k)) : [0];
+
+      const salesCtx = document.getElementById("salesOverviewChart");
+      if (salesCtx) {
+        state.charts.salesChart = new Chart(salesCtx, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [{
+              label: `Active Revenue (${state.settings.currencySymbol || "₹"})`,
+              data: values,
+              borderColor: "#E5A910",
+              backgroundColor: "rgba(229, 169, 16, 0.14)",
+              borderWidth: 2.5,
+              tension: 0.3,
+              fill: true,
+              pointBackgroundColor: "#181715",
+              pointRadius: 3.5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                grid: { color: "#EFECE6" }
+              },
+              x: {
+                grid: { display: false }
+              }
+            }
+          }
+        });
+      }
+
+      // 2. Order Status Doughnut
+      const statuses = ["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"];
+      const counts = statuses.map((st) => allFilteredOrders.filter((o) => o.status === st).length);
+      const hasAny = counts.some((c) => c > 0);
+
+      const statusCtx = document.getElementById("orderStatusChart");
+      if (statusCtx) {
+        state.charts.statusChart = new Chart(statusCtx, {
+          type: "doughnut",
+          data: {
+            labels: hasAny ? statuses : ["No orders"],
+            datasets: [{
+              data: hasAny ? counts : [1],
+              backgroundColor: hasAny
+                ? ["#E5A910", "#1976D2", "#6A1B9A", "#2E7D32", "#E3312F"]
+                : ["#E5E0D8"],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "66%",
+            plugins: {
+              legend: {
+                position: "bottom",
+                labels: { boxWidth: 10, font: { size: 11 } }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    /* =========================================================================
+       9. ROUTE DISPATCHER (PHASES 4–11 PLUG IN HERE)
+    ========================================================================= */
+    function renderActiveRoute() {
+      const allItems = NAV_GROUPS.flatMap((g) => g.items);
+      const current = allItems.find((i) => i.id === state.activeRoute) || allItems[0];
+      document.getElementById("topbarPageTitle").textContent = current.title;
+
+      if (state.activeRoute === "dashboard") {
+        renderDashboard();
+        return;
+      }
+
+      destroyDashboardCharts();
+      const container = document.getElementById("pageContainer");
+      container.innerHTML = `
+        <div class="admin-card p-4 p-md-5 text-center mx-auto" style="max-width: 560px;">
+          <div class="d-inline-flex align-items-center justify-content-center mb-3"
+               style="width: 56px; height: 56px; border-radius: 14px; background: var(--color-bg); border: 1px solid var(--color-border);">
+            <i class="bi ${current.icon} fs-3" style="color: var(--color-gold);"></i>
+          </div>
+          <h3 class="h4 mb-2">${escapeHtml(current.title)}</h3>
+          <p class="text-secondary small mb-4">
+            This module is wired into the Admin Studio shell and scheduled for <strong>Phase ${current.phase}</strong>.
+            Your live Firestore listeners and role protection are already active.
+          </p>
+          <button type="button" class="btn btn-admin-dark btn-sm" id="returnDashboardBtn">
+            <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+          </button>
+        </div>
+      `;
+      document.getElementById("returnDashboardBtn").addEventListener("click", () => navigateTo("dashboard"));
+    }
+
+    /* =========================================================================
+       10. APPLICATION BOOTSTRAP
+    ========================================================================= */
+    if (!isFirebaseConfigured) {
+      document.getElementById("firebaseConfigWarning").classList.remove("d-none");
+      showAuthScreen();
+    } else {
+      onAuthStateChanged(auth, async (user) => {
+        if (!user) {
+          unsubscribeAllListeners();
+          state.adminUser = null;
+          showAuthScreen();
+          return;
+        }
+
+        // Strict Admin Role Verification against Firestore
+        try {
+          const userSnap = await getDoc(doc(db, "users", user.uid));
+          if (!userSnap.exists() || userSnap.data().role !== "admin") {
+            unsubscribeAllListeners();
+            state.adminUser = null;
+            state.interactiveLoginFlag = false;
+            await signOut(auth);
+            showAuthScreen();
+            showAuthAlert("Access denied. This account does not have administrator privileges.", "danger");
+            return;
+          }
+
+          state.adminUser = {
+            uid: user.uid,
+            email: user.email || userSnap.data().email || "",
+            name: userSnap.data().name || "Admin"
+          };
+
+          const topbarEmail = document.querySelector("#topbarAdminEmail span");
+          if (topbarEmail) topbarEmail.textContent = state.adminUser.email;
+
+          if (state.interactiveLoginFlag) {
+            state.interactiveLoginFlag = false;
+            logAdminActivity("admin_login", user.uid, { userAgent: navigator.userAgent.slice(0, 120) });
+            showToast(`Welcome back, ${state.adminUser.name}.`, "success");
+          }
+
+          state.activeRoute = getRouteFromHash();
+          renderSidebars();
+          showAdminWorkspace();
+          renderActiveRoute();
+          startRealtimeListeners();
+        } catch (err) {
+          unsubscribeAllListeners();
+          state.adminUser = null;
+          await signOut(auth);
+          showAuthScreen();
+          showAuthAlert(`Unable to verify admin role: ${err.message}`, "danger");
+        }
+      });
+    }
+  </script>
+</body>
+</html>
