@@ -19,7 +19,7 @@
     rel="stylesheet"
   />
   <link
-    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"
     rel="stylesheet"
   />
 
@@ -273,6 +273,11 @@
       box-shadow: var(--shadow-sm);
     }
 
+    .admin-card-editing {
+      border: 2px solid var(--color-gold) !important;
+      box-shadow: 0 0 0 4px rgba(229, 169, 16, 0.14) !important;
+    }
+
     .kpi-card {
       background-color: var(--color-surface);
       border: 1px solid var(--color-border);
@@ -355,7 +360,7 @@
       color: #FFFFFF;
     }
 
-    /* Status Badges */
+    /* Status & Stock Pills */
     .status-pill {
       font-size: 0.72rem;
       font-weight: 600;
@@ -370,6 +375,78 @@
     .status-Shipped { background: #EDE7F6; color: #4527A0; }
     .status-Delivered { background: #E8F5E9; color: #1B5E20; }
     .status-Cancelled { background: #FFEBEE; color: #B71C1C; }
+
+    .size-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.2rem 0.48rem;
+      border-radius: 5px;
+      border: 1px solid var(--color-border);
+      background: #FAF8F4;
+      color: var(--color-text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .size-pill-low {
+      background: #FFF4D6;
+      border-color: #F2D070;
+      color: #8A6100;
+    }
+    .size-pill-out {
+      background: #FFEBEE;
+      border-color: #F5C2C7;
+      color: #B71C1C;
+      text-decoration: line-through;
+    }
+    .size-pill-btn {
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .size-pill-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Product Thumbnails & Previews */
+    .product-thumb {
+      width: 48px;
+      height: 60px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--color-border);
+      background-color: #EFECE6;
+      flex-shrink: 0;
+    }
+
+    .preview-tile {
+      width: 76px;
+      height: 95px;
+      border-radius: 6px;
+      border: 1px solid var(--color-border);
+      background: #FAF8F4;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preview-tile img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .preview-tile.broken {
+      border-color: var(--color-crimson);
+      background: #FFF5F5;
+      color: var(--color-crimson);
+      flex-direction: column;
+      padding: 4px;
+      text-align: center;
+      font-size: 0.65rem;
+    }
 
     /* Tables */
     .table-editorial th {
@@ -402,7 +479,6 @@
       100% { background-position: -200% 0; }
     }
 
-    /* Live indicator */
     .live-dot {
       width: 8px;
       height: 8px;
@@ -412,7 +488,6 @@
       box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.2);
     }
 
-    /* Offcanvas dark theme override */
     .offcanvas-admin {
       background-color: var(--color-sidebar);
       color: #EAE6DF;
@@ -442,7 +517,6 @@
         <p class="text-secondary small mb-0">Authorized store administrators only</p>
       </div>
 
-      <!-- Firebase Configuration Warning -->
       <div id="firebaseConfigWarning" class="alert alert-warning small d-none" role="alert">
         <div class="fw-semibold mb-1">
           <i class="bi bi-exclamation-triangle-fill me-1"></i> Firebase Configuration Required
@@ -450,7 +524,6 @@
         Replace the placeholder values in <code>FIREBASE_CONFIG</code> inside <code>admin.html</code> with your Firebase Web App credentials before signing in.
       </div>
 
-      <!-- Auth Alert Box -->
       <div id="authAlert" class="alert small d-none" role="alert"></div>
 
       <!-- Login Form -->
@@ -459,14 +532,7 @@
           <label for="loginEmail" class="form-label small fw-semibold">Administrator Email</label>
           <div class="input-group">
             <span class="input-group-text bg-light"><i class="bi bi-envelope"></i></span>
-            <input
-              type="email"
-              class="form-control"
-              id="loginEmail"
-              placeholder="admin@yourdomain.com"
-              autocomplete="email"
-              required
-            />
+            <input type="email" class="form-control" id="loginEmail" placeholder="admin@yourdomain.com" autocomplete="email" required />
           </div>
           <div class="invalid-feedback">Enter a valid administrator email address.</div>
         </div>
@@ -480,15 +546,7 @@
           </div>
           <div class="input-group">
             <span class="input-group-text bg-light"><i class="bi bi-key"></i></span>
-            <input
-              type="password"
-              class="form-control"
-              id="loginPassword"
-              placeholder="Enter password"
-              autocomplete="current-password"
-              minlength="6"
-              required
-            />
+            <input type="password" class="form-control" id="loginPassword" placeholder="Enter password" autocomplete="current-password" minlength="6" required />
             <button type="button" class="btn btn-outline-secondary" id="togglePasswordBtn" aria-label="Toggle password visibility">
               <i class="bi bi-eye"></i>
             </button>
@@ -509,14 +567,7 @@
         </p>
         <div class="mb-3">
           <label for="resetEmail" class="form-label small fw-semibold">Administrator Email</label>
-          <input
-            type="email"
-            class="form-control"
-            id="resetEmail"
-            placeholder="admin@yourdomain.com"
-            autocomplete="email"
-            required
-          />
+          <input type="email" class="form-control" id="resetEmail" placeholder="admin@yourdomain.com" autocomplete="email" required />
           <div class="invalid-feedback">Enter a valid email address.</div>
         </div>
         <button type="submit" id="resetSubmitBtn" class="btn btn-admin-gold w-100 py-2 mb-2">
@@ -537,7 +588,7 @@
     </div>
   </section>
 
-  <!-- ==================== PHASE 3: ADMIN SHELL ==================== -->
+  <!-- ==================== PHASE 3+: ADMIN SHELL ==================== -->
   <div id="adminShell" class="admin-shell d-none">
 
     <!-- Desktop Sidebar -->
@@ -552,7 +603,6 @@
 
     <!-- Main Workspace -->
     <div class="admin-main-wrap d-flex flex-column min-vh-100">
-      <!-- Topbar -->
       <header class="admin-topbar">
         <div class="d-flex align-items-center gap-3">
           <button
@@ -586,7 +636,6 @@
         </div>
       </header>
 
-      <!-- Dynamic Page Content -->
       <main id="pageContainer" class="p-3 p-md-4 flex-grow-1"></main>
     </div>
   </div>
@@ -611,6 +660,84 @@
     </div>
   </div>
 
+  <!-- ==================== PRODUCT VIEW MODAL ==================== -->
+  <div class="modal fade" id="productViewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title font-heading" id="productViewModalTitle">Product Details</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="productViewModalBody"></div>
+        <div class="modal-footer border-top">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STOCK ADJUSTMENT MODAL ==================== -->
+  <div class="modal fade" id="stockAdjustModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content border-0 shadow" id="stockAdjustForm" novalidate>
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title font-heading">Adjust Size Inventory</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="adjProductId" />
+          <div class="mb-3 p-2.5 rounded border bg-light">
+            <div class="fw-semibold small" id="adjProductLabel"></div>
+            <div class="text-secondary" style="font-size: 0.78rem;" id="adjProductMeta"></div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <label for="adjSizeSelect" class="form-label small fw-semibold">Size</label>
+              <select class="form-select form-select-sm" id="adjSizeSelect" required></select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Current Stock</label>
+              <input type="text" class="form-control form-control-sm bg-light fw-bold" id="adjCurrentStock" readonly />
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <label for="adjType" class="form-label small fw-semibold">Action Type</label>
+              <select class="form-select form-select-sm" id="adjType" required>
+                <option value="IN">Stock IN (+)</option>
+                <option value="OUT">Stock OUT (-)</option>
+                <option value="ADJUST">Manual Set (=)</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label for="adjQty" class="form-label small fw-semibold">Quantity</label>
+              <input type="number" class="form-control form-control-sm" id="adjQty" min="0" step="1" value="1" required />
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="adjReason" class="form-label small fw-semibold">Reason / Reference Note</label>
+            <input type="text" class="form-control form-control-sm" id="adjReason" placeholder="e.g. Supplier restock, damaged unit, stock audit" required />
+          </div>
+
+          <div class="alert alert-light border small mb-0 d-flex justify-content-between align-items-center" id="adjPreviewBox">
+            <span>Resulting stock for selected size:</span>
+            <strong id="adjPreviewQty" class="fs-6">—</strong>
+          </div>
+        </div>
+        <div class="modal-footer border-top">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-admin-gold btn-sm" id="adjSubmitBtn">
+            <span class="btn-label">Save Stock Movement</span>
+            <span class="spinner-border spinner-border-sm ms-2 d-none" role="status"></span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Bootstrap 5.3 Bundle & Chart.js 4.4 -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -632,15 +759,18 @@
       collection,
       query,
       orderBy,
+      limit,
       onSnapshot,
       addDoc,
+      updateDoc,
+      deleteDoc,
+      runTransaction,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
     /* =========================================================================
        1. FIREBASE CONFIGURATION
-       Replace these placeholders with your Firebase Web App credentials.
-       (Real security is enforced by Firestore Security Rules & Cloud Functions.)
+       Replace with your Firebase Web App credentials from Project Settings.
     ========================================================================= */
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyAV7EED0T_6Ss7GBub3LcdTUjTKBOZ2uio",
@@ -671,8 +801,21 @@
     }
 
     /* =========================================================================
-       2. CENTRAL APPLICATION STATE
+       2. CONSTANTS & CENTRAL APPLICATION STATE
     ========================================================================= */
+    const DEFAULT_CATEGORIES = ["T-Shirts", "Shirts", "Pants", "Jeans", "Socks"];
+
+    function getSizePresetsForCategory(categoryName) {
+      const cat = String(categoryName || "").toLowerCase();
+      if (cat.includes("pant") || cat.includes("jean") || cat.includes("trouser") || cat.includes("chino") || cat.includes("short")) {
+        return ["28", "30", "32", "34", "36", "38"];
+      }
+      if (cat.includes("sock") || cat.includes("belt") || cat.includes("cap") || cat.includes("tie") || cat.includes("accessor")) {
+        return ["Free Size"];
+      }
+      return ["S", "M", "L", "XL", "XXL"];
+    }
+
     const state = {
       adminUser: null,
       activeRoute: "dashboard",
@@ -681,7 +824,10 @@
         products: false,
         orders: false,
         coupons: false,
-        users: false
+        users: false,
+        categories: false,
+        brands: false,
+        inventoryLogs: false
       },
       settings: {
         storeName: "Admin Studio",
@@ -695,10 +841,33 @@
       orders: [],
       coupons: [],
       users: [],
+      categories: [],
+      brands: [],
+      inventoryLogs: [],
       dashboardFilter: {
-        preset: "30d", // today | yesterday | 7d | 30d | all | custom
+        preset: "30d",
         startDate: "",
         endDate: ""
+      },
+      productUi: {
+        editingId: null,
+        search: "",
+        category: "all",
+        status: "all",
+        stock: "all",
+        sort: "newest",
+        sizesMap: { S: 0, M: 0, L: 0, XL: 0, XXL: 0 },
+        imageUrls: [""]
+      },
+      inventoryUi: {
+        search: "",
+        filter: "all" // all | low | out | healthy
+      },
+      categoryUi: {
+        editingId: null
+      },
+      brandUi: {
+        editingId: null
       },
       charts: {
         salesChart: null,
@@ -708,9 +877,6 @@
       interactiveLoginFlag: false
     };
 
-    /* =========================================================================
-       3. NAVIGATION DEFINITION (ALL 15 ADMIN MODULES)
-    ========================================================================= */
     const NAV_GROUPS = [
       {
         label: "Overview",
@@ -750,7 +916,7 @@
     ];
 
     /* =========================================================================
-       4. UTILITIES (XSS-SAFE RENDERING, FORMATTING, DATES, TOASTS)
+       3. UTILITIES
     ========================================================================= */
     function escapeHtml(value) {
       if (value === null || value === undefined) return "";
@@ -800,6 +966,15 @@
       return digits ? `+${digits}` : "";
     }
 
+    function isValidHttpsUrl(url) {
+      try {
+        const parsed = new URL(url);
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+      } catch {
+        return false;
+      }
+    }
+
     function getProductStockSummary(product) {
       const sizes = product.sizes && typeof product.sizes === "object" ? product.sizes : {};
       const entries = Object.entries(sizes).map(([size, qty]) => [size, Math.max(0, Number(qty) || 0)]);
@@ -807,6 +982,16 @@
       const lowSizes = entries.filter(([, qty]) => qty > 0 && qty <= 3);
       const outSizes = entries.filter(([, qty]) => qty === 0);
       return { total, entries, lowSizes, outSizes };
+    }
+
+    function getAvailableCategoryNames() {
+      const fromDb = state.categories
+        .slice()
+        .sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0))
+        .map((c) => c.name)
+        .filter(Boolean);
+      const merged = [...new Set([...fromDb, ...DEFAULT_CATEGORIES])];
+      return merged;
     }
 
     function computeUnifiedCustomerCount() {
@@ -818,13 +1003,9 @@
       });
       state.orders.forEach((o) => {
         const phoneKey = normalizePhone(o.phone || o.whatsappNumber);
-        if (phoneKey) {
-          uniqueKeys.add(phoneKey);
-        } else if (o.customerId && o.customerId !== "GUEST") {
-          uniqueKeys.add(`uid:${o.customerId}`);
-        } else if (o.customerName) {
-          uniqueKeys.add(`guest:${o.customerName.toLowerCase()}`);
-        }
+        if (phoneKey) uniqueKeys.add(phoneKey);
+        else if (o.customerId && o.customerId !== "GUEST") uniqueKeys.add(`uid:${o.customerId}`);
+        else if (o.customerName) uniqueKeys.add(`guest:${o.customerName.toLowerCase()}`);
       });
       return uniqueKeys.size;
     }
@@ -835,11 +1016,18 @@
         if (!c.isActive) return false;
         const exp = toDateObj(c.expiresAt);
         if (exp && exp < now) return false;
-        const limit = Number(c.usageLimit) || 0;
-        const used = Number(c.usedCount) || 0;
-        if (limit > 0 && used >= limit) return false;
+        const limitVal = Number(c.usageLimit) || 0;
+        const usedVal = Number(c.usedCount) || 0;
+        if (limitVal > 0 && usedVal >= limitVal) return false;
         return true;
       }).length;
+    }
+
+    function setButtonLoading(btn, isLoading) {
+      if (!btn) return;
+      btn.disabled = isLoading;
+      const spinner = btn.querySelector(".spinner-border");
+      if (spinner) spinner.classList.toggle("d-none", !isLoading);
     }
 
     function showToast(message, variant = "dark") {
@@ -899,7 +1087,7 @@
     }
 
     /* =========================================================================
-       5. PHASE 2 — ADMIN AUTHENTICATION & ROLE VERIFICATION
+       4. PHASE 2 — ADMIN AUTHENTICATION
     ========================================================================= */
     const bootLoader = document.getElementById("bootLoader");
     const authView = document.getElementById("authView");
@@ -917,12 +1105,6 @@
     function clearAuthAlert() {
       authAlert.classList.add("d-none");
       authAlert.textContent = "";
-    }
-
-    function setButtonLoading(btn, isLoading) {
-      btn.disabled = isLoading;
-      const spinner = btn.querySelector(".spinner-border");
-      if (spinner) spinner.classList.toggle("d-none", !isLoading);
     }
 
     function showAuthScreen() {
@@ -961,7 +1143,6 @@
       }
     }
 
-    // Password visibility toggle
     document.getElementById("togglePasswordBtn").addEventListener("click", () => {
       const input = document.getElementById("loginPassword");
       const icon = document.querySelector("#togglePasswordBtn i");
@@ -970,7 +1151,6 @@
       icon.className = isHidden ? "bi bi-eye-slash" : "bi bi-eye";
     });
 
-    // Switch between Login and Forgot Password
     document.getElementById("showResetBtn").addEventListener("click", () => {
       clearAuthAlert();
       loginForm.classList.add("d-none");
@@ -985,16 +1165,13 @@
       loginForm.classList.remove("d-none");
     });
 
-    // Login Submit
     loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       clearAuthAlert();
-
       if (!isFirebaseConfigured) {
         showAuthAlert("Configure FIREBASE_CONFIG in admin.html first.", "warning");
         return;
       }
-
       if (!loginForm.checkValidity()) {
         loginForm.classList.add("was-validated");
         return;
@@ -1009,7 +1186,6 @@
 
       try {
         await signInWithEmailAndPassword(auth, email, password);
-        // Role verification proceeds automatically inside onAuthStateChanged
       } catch (err) {
         state.interactiveLoginFlag = false;
         showAuthAlert(mapAuthError(err.code), "danger");
@@ -1018,16 +1194,13 @@
       }
     });
 
-    // Password Reset Submit
     resetForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       clearAuthAlert();
-
       if (!isFirebaseConfigured) {
         showAuthAlert("Configure FIREBASE_CONFIG in admin.html first.", "warning");
         return;
       }
-
       if (!resetForm.checkValidity()) {
         resetForm.classList.add("was-validated");
         return;
@@ -1049,7 +1222,6 @@
       }
     });
 
-    // Logout handler (attached to both topbar & sidebar buttons via delegation)
     document.addEventListener("click", (e) => {
       const logoutBtn = e.target.closest(".js-logout-btn");
       if (!logoutBtn) return;
@@ -1069,27 +1241,26 @@
     });
 
     /* =========================================================================
-       6. REAL-TIME FIRESTORE LISTENERS (ATTACHED ONLY AFTER ADMIN VERIFICATION)
+       5. REAL-TIME FIRESTORE LISTENERS
     ========================================================================= */
     function startRealtimeListeners() {
       unsubscribeAllListeners();
 
-      // 1. Dynamic Store Settings
+      // Settings
       const unsubSettings = onSnapshot(
         doc(db, "settings", "store"),
         (snap) => {
-          if (snap.exists()) {
-            state.settings = { ...state.settings, ...snap.data() };
-          }
+          if (snap.exists()) state.settings = { ...state.settings, ...snap.data() };
           state.dataLoaded.settings = true;
           document.title = `${state.settings.storeName || "Admin Studio"} — Admin`;
           renderSidebars();
-          renderActiveRoute();
+          if (state.activeRoute === "dashboard") renderDashboard();
+          if (state.activeRoute === "products") refreshProductsTable();
         },
         (err) => showToast(`Settings sync error: ${err.message}`, "danger")
       );
 
-      // 2. Products
+      // Products
       const unsubProducts = onSnapshot(
         query(collection(db, "products"), orderBy("createdAt", "desc")),
         (snap) => {
@@ -1097,11 +1268,15 @@
           state.dataLoaded.products = true;
           updateSidebarBadges();
           if (state.activeRoute === "dashboard") renderDashboard();
+          if (state.activeRoute === "products") refreshProductsTable();
+          if (state.activeRoute === "inventory") refreshInventoryTable();
+          if (state.activeRoute === "categories") refreshCategoriesTable();
+          if (state.activeRoute === "brands") refreshBrandsTable();
         },
         (err) => showToast(`Products sync error: ${err.message}`, "danger")
       );
 
-      // 3. Orders
+      // Orders
       const unsubOrders = onSnapshot(
         query(collection(db, "orders"), orderBy("createdAt", "desc")),
         (snap) => {
@@ -1113,7 +1288,7 @@
         (err) => showToast(`Orders sync error: ${err.message}`, "danger")
       );
 
-      // 4. Coupons
+      // Coupons
       const unsubCoupons = onSnapshot(
         collection(db, "coupons"),
         (snap) => {
@@ -1124,7 +1299,7 @@
         (err) => showToast(`Coupons sync error: ${err.message}`, "danger")
       );
 
-      // 5. Users
+      // Users
       const unsubUsers = onSnapshot(
         collection(db, "users"),
         (snap) => {
@@ -1136,11 +1311,59 @@
         (err) => showToast(`Customers sync error: ${err.message}`, "danger")
       );
 
-      state.unsubscribers.push(unsubSettings, unsubProducts, unsubOrders, unsubCoupons, unsubUsers);
+      // Categories
+      const unsubCategories = onSnapshot(
+        collection(db, "categories"),
+        (snap) => {
+          state.categories = snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0));
+          state.dataLoaded.categories = true;
+          if (state.activeRoute === "categories") refreshCategoriesTable();
+          if (state.activeRoute === "products") populateProductSelectOptions();
+        },
+        (err) => showToast(`Categories sync error: ${err.message}`, "danger")
+      );
+
+      // Brands
+      const unsubBrands = onSnapshot(
+        collection(db, "brands"),
+        (snap) => {
+          state.brands = snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0));
+          state.dataLoaded.brands = true;
+          if (state.activeRoute === "brands") refreshBrandsTable();
+          if (state.activeRoute === "products") populateProductSelectOptions();
+        },
+        (err) => showToast(`Brands sync error: ${err.message}`, "danger")
+      );
+
+      // Inventory Movement History (latest 100 entries)
+      const unsubInvLogs = onSnapshot(
+        query(collection(db, "inventory_logs"), orderBy("createdAt", "desc"), limit(100)),
+        (snap) => {
+          state.inventoryLogs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          state.dataLoaded.inventoryLogs = true;
+          if (state.activeRoute === "inventory") refreshInventoryLogsTable();
+        },
+        (err) => showToast(`Inventory logs sync error: ${err.message}`, "danger")
+      );
+
+      state.unsubscribers.push(
+        unsubSettings,
+        unsubProducts,
+        unsubOrders,
+        unsubCoupons,
+        unsubUsers,
+        unsubCategories,
+        unsubBrands,
+        unsubInvLogs
+      );
     }
 
     /* =========================================================================
-       7. PHASE 3 — ADMIN SHELL & LIVE SIDEBAR RENDERING
+       6. PHASE 3 — ADMIN SHELL & SIDEBARS
     ========================================================================= */
     function getBadgeValues() {
       return {
@@ -1233,7 +1456,6 @@
       });
     }
 
-    // Hash-based navigation (safe for GitHub Pages single-file refresh)
     function getRouteFromHash() {
       const raw = window.location.hash.replace(/^#\/?/, "").trim();
       const allRoutes = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
@@ -1263,7 +1485,7 @@
     });
 
     /* =========================================================================
-       8. PHASE 3 — DYNAMIC DASHBOARD & CHART.JS
+       7. PHASE 3 — DASHBOARD
     ========================================================================= */
     function destroyDashboardCharts() {
       if (state.charts.salesChart) {
@@ -1282,9 +1504,7 @@
       const endOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
       const { preset, startDate, endDate } = state.dashboardFilter;
 
-      if (preset === "today") {
-        return { start: startOfDay(now), end: endOfDay(now) };
-      }
+      if (preset === "today") return { start: startOfDay(now), end: endOfDay(now) };
       if (preset === "yesterday") {
         const y = new Date(now);
         y.setDate(y.getDate() - 1);
@@ -1301,12 +1521,9 @@
         return { start: startOfDay(s), end: endOfDay(now) };
       }
       if (preset === "custom" && startDate && endDate) {
-        return {
-          start: startOfDay(new Date(startDate)),
-          end: endOfDay(new Date(endDate))
-        };
+        return { start: startOfDay(new Date(startDate)), end: endOfDay(new Date(endDate)) };
       }
-      return { start: null, end: null }; // all time
+      return { start: null, end: null };
     }
 
     function filterOrdersByDate(orders) {
@@ -1314,28 +1531,8 @@
       if (!start || !end) return orders;
       return orders.filter((o) => {
         const dt = toDateObj(o.createdAt);
-        if (!dt) return false;
-        return dt >= start && dt <= end;
+        return dt && dt >= start && dt <= end;
       });
-    }
-
-    function renderDashboardSkeleton() {
-      return `
-        <div class="row g-3 mb-4">
-          ${Array.from({ length: 8 }).map(() => `
-            <div class="col-6 col-xl-3">
-              <div class="kpi-card">
-                <div class="skeleton mb-2" style="height: 14px; width: 55%;"></div>
-                <div class="skeleton" style="height: 28px; width: 70%;"></div>
-              </div>
-            </div>
-          `).join("")}
-        </div>
-        <div class="row g-3">
-          <div class="col-lg-8"><div class="admin-card p-4"><div class="skeleton" style="height: 260px;"></div></div></div>
-          <div class="col-lg-4"><div class="admin-card p-4"><div class="skeleton" style="height: 260px;"></div></div></div>
-        </div>
-      `;
     }
 
     function renderDashboard() {
@@ -1343,7 +1540,15 @@
       const isLoading = !state.dataLoaded.orders || !state.dataLoaded.products;
 
       if (isLoading) {
-        container.innerHTML = renderDashboardSkeleton();
+        container.innerHTML = `
+          <div class="row g-3 mb-4">
+            ${Array.from({ length: 8 }).map(() => `
+              <div class="col-6 col-xl-3"><div class="kpi-card">
+                <div class="skeleton mb-2" style="height:14px;width:55%;"></div>
+                <div class="skeleton" style="height:28px;width:70%;"></div>
+              </div></div>
+            `).join("")}
+          </div>`;
         return;
       }
 
@@ -1351,7 +1556,6 @@
       const activeOrders = filteredOrders.filter((o) => o.status !== "Cancelled");
       const cancelledOrders = filteredOrders.filter((o) => o.status === "Cancelled");
 
-      // Revenue Accounting (Active Revenue excludes Cancelled orders)
       const totalRevenue = filteredOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
       const activeRevenue = activeOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
       const grossSales = activeOrders.reduce((sum, o) => sum + (Number(o.subtotal) || Number(o.total) || 0), 0);
@@ -1359,55 +1563,40 @@
       const totalShipping = activeOrders.reduce((sum, o) => sum + (Number(o.shippingFee) || 0), 0);
       const cancelledRevenue = cancelledOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
 
-      // Live Inventory Alerts
       let lowStockProducts = [];
       let outOfStockProducts = [];
       state.products.forEach((p) => {
         const stock = getProductStockSummary(p);
-        if (stock.total === 0) {
-          outOfStockProducts.push({ product: p, stock });
-        } else if (stock.lowSizes.length > 0 || stock.total <= 3) {
-          lowStockProducts.push({ product: p, stock });
-        }
+        if (stock.total === 0) outOfStockProducts.push({ product: p, stock });
+        else if (stock.lowSizes.length > 0 || stock.total <= 3) lowStockProducts.push({ product: p, stock });
       });
 
       const pendingCount = state.orders.filter((o) => o.status === "Pending").length;
       const totalCustomers = computeUnifiedCustomerCount();
 
-      // Best-Selling Products (from active orders in range)
       const sellerMap = new Map();
       activeOrders.forEach((order) => {
         (order.items || []).forEach((item) => {
           const key = item.productId || item.title;
-          const prev = sellerMap.get(key) || {
-            title: item.title || "Product",
-            imageUrl: item.imageUrl || "",
-            units: 0,
-            revenue: 0
-          };
+          const prev = sellerMap.get(key) || { title: item.title || "Product", units: 0, revenue: 0 };
           const qty = Number(item.quantity) || 1;
           prev.units += qty;
           prev.revenue += (Number(item.price) || 0) * qty;
           sellerMap.set(key, prev);
         });
       });
-      const bestSellers = Array.from(sellerMap.values())
-        .sort((a, b) => b.units - a.units)
-        .slice(0, 5);
+      const bestSellers = Array.from(sellerMap.values()).sort((a, b) => b.units - a.units).slice(0, 5);
 
-      // Recent Customers (registered + guest)
       const customerActivityMap = new Map();
-      state.users
-        .filter((u) => u.role !== "admin")
-        .forEach((u) => {
-          const key = normalizePhone(u.phone) || `uid:${u.id}`;
-          customerActivityMap.set(key, {
-            name: u.name || u.email || "Registered Customer",
-            contact: u.phone || u.email || "—",
-            type: "Registered",
-            date: toDateObj(u.createdAt)
-          });
+      state.users.filter((u) => u.role !== "admin").forEach((u) => {
+        const key = normalizePhone(u.phone) || `uid:${u.id}`;
+        customerActivityMap.set(key, {
+          name: u.name || u.email || "Registered Customer",
+          contact: u.phone || u.email || "—",
+          type: "Registered",
+          date: toDateObj(u.createdAt)
         });
+      });
       state.orders.forEach((o) => {
         const key = normalizePhone(o.phone) || `order:${o.id}`;
         const orderDate = toDateObj(o.createdAt);
@@ -1432,201 +1621,57 @@
       const { preset, startDate, endDate } = state.dashboardFilter;
 
       container.innerHTML = `
-        <!-- Date Filter Bar -->
         <div class="admin-card p-3 mb-4">
           <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div class="d-flex flex-wrap align-items-center gap-1" role="group" aria-label="Dashboard date range">
-              ${[
-                ["today", "Today"],
-                ["yesterday", "Yesterday"],
-                ["7d", "Last 7 Days"],
-                ["30d", "Last 30 Days"],
-                ["all", "All Time"]
-              ].map(([key, label]) => `
-                <button type="button" class="btn btn-sm btn-filter js-date-preset ${preset === key ? "active" : ""}" data-preset="${key}">
-                  ${label}
-                </button>
-              `).join("")}
+            <div class="d-flex flex-wrap align-items-center gap-1">
+              ${[["today", "Today"], ["yesterday", "Yesterday"], ["7d", "Last 7 Days"], ["30d", "Last 30 Days"], ["all", "All Time"]]
+                .map(([key, label]) => `
+                  <button type="button" class="btn btn-sm btn-filter js-date-preset ${preset === key ? "active" : ""}" data-preset="${key}">${label}</button>
+                `).join("")}
             </div>
-
             <div class="d-flex flex-wrap align-items-center gap-2">
-              <input type="date" id="customStartDate" class="form-control form-control-sm" style="width: auto;" value="${escapeHtml(startDate)}" aria-label="Start date" />
+              <input type="date" id="customStartDate" class="form-control form-control-sm" style="width:auto;" value="${escapeHtml(startDate)}" aria-label="Start date" />
               <span class="small text-secondary">to</span>
-              <input type="date" id="customEndDate" class="form-control form-control-sm" style="width: auto;" value="${escapeHtml(endDate)}" aria-label="End date" />
+              <input type="date" id="customEndDate" class="form-control form-control-sm" style="width:auto;" value="${escapeHtml(endDate)}" aria-label="End date" />
               <button type="button" id="applyCustomDateBtn" class="btn btn-sm btn-admin-gold">Apply</button>
             </div>
           </div>
         </div>
 
-        <!-- 8 Live KPI Cards -->
         <div class="row g-3 mb-4">
-          <div class="col-6 col-xl-3">
-            <div class="kpi-card">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <div class="kpi-label">Active Revenue</div>
-                  <div class="kpi-value">${escapeHtml(formatCurrency(activeRevenue))}</div>
-                  <div class="small text-secondary mt-1">Excludes cancelled</div>
-                </div>
-                <div class="kpi-icon" style="background: rgba(229, 169, 16, 0.16); color: #A67800;">
-                  <i class="bi bi-currency-rupee"></i>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="kpi-card">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <div class="kpi-label">Total Revenue</div>
-                  <div class="kpi-value">${escapeHtml(formatCurrency(totalRevenue))}</div>
-                  <div class="small text-secondary mt-1">All orders in range</div>
-                </div>
-                <div class="kpi-icon" style="background: #EFECE6; color: var(--color-sidebar);">
-                  <i class="bi bi-graph-up-arrow"></i>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="kpi-card">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <div class="kpi-label">Total Orders</div>
-                  <div class="kpi-value">${filteredOrders.length}</div>
-                  <div class="small text-secondary mt-1">${activeOrders.length} active · ${cancelledOrders.length} cancelled</div>
-                </div>
-                <div class="kpi-icon" style="background: #E3F2FD; color: #0D47A1;">
-                  <i class="bi bi-receipt"></i>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="kpi-card">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <div class="kpi-label">Pending Orders</div>
-                  <div class="kpi-value" style="color: ${pendingCount > 0 ? "#B37F00" : "inherit"};">${pendingCount}</div>
-                  <div class="small text-secondary mt-1">Awaiting confirmation</div>
-                </div>
-                <div class="kpi-icon" style="background: #FFF4D6; color: #9A6D00;">
-                  <i class="bi bi-hourglass-split"></i>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="kpi-card">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <div class="kpi-label">Total Products</div>
-                  <div class="kpi-value">${state.products.length}</div>
-                  <div class="small text-secondary mt-1">${state.products.filter((p) => p.isActive).length} published</div>
-                </div>
-                <div class="kpi-icon" style="background: #EDE7F6; color: #4527A0;">
-                  <i class="bi bi-bag"></i>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="kpi-card">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <div class="kpi-label">Total Customers</div>
-                  <div class="kpi-value">${totalCustomers}</div>
-                  <div class="small text-secondary mt-1">Registered & guest</div>
-                </div>
-                <div class="kpi-icon" style="background: #E8F5E9; color: #1B5E20;">
-                  <i class="bi bi-people"></i>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="kpi-card">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <div class="kpi-label">Low Stock</div>
-                  <div class="kpi-value" style="color: ${lowStockProducts.length > 0 ? "#C27803" : "inherit"};">${lowStockProducts.length}</div>
-                  <div class="small text-secondary mt-1">Size stock 3 or fewer</div>
-                </div>
-                <div class="kpi-icon" style="background: #FFF3E0; color: #E65100;">
-                  <i class="bi bi-exclamation-triangle"></i>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="kpi-card">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <div class="kpi-label">Out of Stock</div>
-                  <div class="kpi-value" style="color: ${outOfStockProducts.length > 0 ? "var(--color-crimson)" : "inherit"};">${outOfStockProducts.length}</div>
-                  <div class="small text-secondary mt-1">Zero total inventory</div>
-                </div>
-                <div class="kpi-icon" style="background: #FFEBEE; color: var(--color-crimson);">
-                  <i class="bi bi-x-octagon"></i>
-                </div>
-              </div>
-            </div>
-          </div>
+          <div class="col-6 col-xl-3"><div class="kpi-card"><div class="d-flex justify-content-between align-items-start"><div><div class="kpi-label">Active Revenue</div><div class="kpi-value">${escapeHtml(formatCurrency(activeRevenue))}</div><div class="small text-secondary mt-1">Excludes cancelled</div></div><div class="kpi-icon" style="background:rgba(229,169,16,0.16);color:#A67800;"><i class="bi bi-currency-rupee"></i></div></div></div></div>
+          <div class="col-6 col-xl-3"><div class="kpi-card"><div class="d-flex justify-content-between align-items-start"><div><div class="kpi-label">Total Revenue</div><div class="kpi-value">${escapeHtml(formatCurrency(totalRevenue))}</div><div class="small text-secondary mt-1">All orders in range</div></div><div class="kpi-icon" style="background:#EFECE6;color:var(--color-sidebar);"><i class="bi bi-graph-up-arrow"></i></div></div></div></div>
+          <div class="col-6 col-xl-3"><div class="kpi-card"><div class="d-flex justify-content-between align-items-start"><div><div class="kpi-label">Total Orders</div><div class="kpi-value">${filteredOrders.length}</div><div class="small text-secondary mt-1">${activeOrders.length} active · ${cancelledOrders.length} cancelled</div></div><div class="kpi-icon" style="background:#E3F2FD;color:#0D47A1;"><i class="bi bi-receipt"></i></div></div></div></div>
+          <div class="col-6 col-xl-3"><div class="kpi-card"><div class="d-flex justify-content-between align-items-start"><div><div class="kpi-label">Pending Orders</div><div class="kpi-value" style="color:${pendingCount > 0 ? "#B37F00" : "inherit"};">${pendingCount}</div><div class="small text-secondary mt-1">Awaiting confirmation</div></div><div class="kpi-icon" style="background:#FFF4D6;color:#9A6D00;"><i class="bi bi-hourglass-split"></i></div></div></div></div>
+          <div class="col-6 col-xl-3"><div class="kpi-card"><div class="d-flex justify-content-between align-items-start"><div><div class="kpi-label">Total Products</div><div class="kpi-value">${state.products.length}</div><div class="small text-secondary mt-1">${state.products.filter((p) => p.isActive).length} published</div></div><div class="kpi-icon" style="background:#EDE7F6;color:#4527A0;"><i class="bi bi-bag"></i></div></div></div></div>
+          <div class="col-6 col-xl-3"><div class="kpi-card"><div class="d-flex justify-content-between align-items-start"><div><div class="kpi-label">Total Customers</div><div class="kpi-value">${totalCustomers}</div><div class="small text-secondary mt-1">Registered & guest</div></div><div class="kpi-icon" style="background:#E8F5E9;color:#1B5E20;"><i class="bi bi-people"></i></div></div></div></div>
+          <div class="col-6 col-xl-3"><div class="kpi-card"><div class="d-flex justify-content-between align-items-start"><div><div class="kpi-label">Low Stock</div><div class="kpi-value" style="color:${lowStockProducts.length > 0 ? "#C27803" : "inherit"};">${lowStockProducts.length}</div><div class="small text-secondary mt-1">Size stock 3 or fewer</div></div><div class="kpi-icon" style="background:#FFF3E0;color:#E65100;"><i class="bi bi-exclamation-triangle"></i></div></div></div></div>
+          <div class="col-6 col-xl-3"><div class="kpi-card"><div class="d-flex justify-content-between align-items-start"><div><div class="kpi-label">Out of Stock</div><div class="kpi-value" style="color:${outOfStockProducts.length > 0 ? "var(--color-crimson)" : "inherit"};">${outOfStockProducts.length}</div><div class="small text-secondary mt-1">Zero total inventory</div></div><div class="kpi-icon" style="background:#FFEBEE;color:var(--color-crimson);"><i class="bi bi-x-octagon"></i></div></div></div></div>
         </div>
 
-        <!-- Charts Row -->
         <div class="row g-3 mb-4">
           <div class="col-lg-8">
             <div class="admin-card p-3 p-md-4 h-100">
-              <div class="d-flex justify-content-between align-items-center mb-3">
-                <div>
-                  <h3 class="h6 mb-0 fw-semibold">Sales Overview</h3>
-                  <small class="text-secondary">Active daily revenue (excluding cancelled orders)</small>
-                </div>
-              </div>
-              <div style="height: 270px; position: relative;">
-                <canvas id="salesOverviewChart"></canvas>
-              </div>
+              <h3 class="h6 mb-0 fw-semibold">Sales Overview</h3>
+              <small class="text-secondary d-block mb-3">Active daily revenue (excluding cancelled orders)</small>
+              <div style="height:270px;position:relative;"><canvas id="salesOverviewChart"></canvas></div>
             </div>
           </div>
-
           <div class="col-lg-4">
             <div class="admin-card p-3 p-md-4 h-100 d-flex flex-column">
               <h3 class="h6 mb-1 fw-semibold">Order Status Summary</h3>
               <small class="text-secondary mb-3">Distribution in selected range</small>
-              <div class="flex-grow-1 d-flex align-items-center justify-content-center" style="min-height: 220px; position: relative;">
-                <canvas id="orderStatusChart"></canvas>
-              </div>
+              <div class="flex-grow-1 d-flex align-items-center justify-content-center" style="min-height:220px;position:relative;"><canvas id="orderStatusChart"></canvas></div>
               <div class="border-top pt-3 mt-3 small">
-                <div class="d-flex justify-content-between mb-1">
-                  <span class="text-secondary">Gross Active Sales</span>
-                  <span class="fw-semibold">${escapeHtml(formatCurrency(grossSales))}</span>
-                </div>
-                <div class="d-flex justify-content-between mb-1">
-                  <span class="text-secondary">Coupon Discounts</span>
-                  <span class="text-danger">-${escapeHtml(formatCurrency(totalDiscounts))}</span>
-                </div>
-                <div class="d-flex justify-content-between mb-1">
-                  <span class="text-secondary">Shipping Collected</span>
-                  <span>${escapeHtml(formatCurrency(totalShipping))}</span>
-                </div>
-                <div class="d-flex justify-content-between">
-                  <span class="text-secondary">Cancelled Value</span>
-                  <span class="text-muted">${escapeHtml(formatCurrency(cancelledRevenue))}</span>
-                </div>
+                <div class="d-flex justify-content-between mb-1"><span class="text-secondary">Gross Active Sales</span><span class="fw-semibold">${escapeHtml(formatCurrency(grossSales))}</span></div>
+                <div class="d-flex justify-content-between mb-1"><span class="text-secondary">Coupon Discounts</span><span class="text-danger">-${escapeHtml(formatCurrency(totalDiscounts))}</span></div>
+                <div class="d-flex justify-content-between mb-1"><span class="text-secondary">Shipping Collected</span><span>${escapeHtml(formatCurrency(totalShipping))}</span></div>
+                <div class="d-flex justify-content-between"><span class="text-secondary">Cancelled Value</span><span class="text-muted">${escapeHtml(formatCurrency(cancelledRevenue))}</span></div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Recent Orders & Low-Stock Alerts -->
         <div class="row g-3 mb-4">
           <div class="col-lg-7">
             <div class="admin-card overflow-hidden h-100">
@@ -1634,40 +1679,19 @@
                 <h3 class="h6 mb-0 fw-semibold">Recent Orders</h3>
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="orders">View All</button>
               </div>
-              ${recentOrders.length === 0 ? `
-                <div class="p-4 text-center text-secondary small">
-                  <i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>
-                  No orders recorded in this date range yet.
-                </div>
-              ` : `
-                <div class="table-responsive">
-                  <table class="table table-editorial mb-0">
-                    <thead>
-                      <tr>
-                        <th>Order ID</th>
-                        <th>Customer</th>
-                        <th>Payment</th>
-                        <th>Total</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      ${recentOrders.map((o) => `
-                        <tr>
-                          <td class="fw-semibold">${escapeHtml(o.orderId || o.id)}</td>
-                          <td>
-                            <div>${escapeHtml(o.customerName || "Guest")}</div>
-                            <small class="text-secondary">${escapeHtml(formatDateTime(o.createdAt))}</small>
-                          </td>
-                          <td><span class="badge text-bg-light border">${escapeHtml(o.paymentMethod || "—")}</span></td>
-                          <td class="fw-semibold">${escapeHtml(formatCurrency(o.total))}</td>
-                          <td><span class="status-pill status-${escapeHtml(o.status || "Pending")}">${escapeHtml(o.status || "Pending")}</span></td>
-                        </tr>
-                      `).join("")}
-                    </tbody>
-                  </table>
-                </div>
-              `}
+              ${recentOrders.length === 0 ? `<div class="p-4 text-center text-secondary small"><i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>No orders in this date range yet.</div>` : `
+                <div class="table-responsive"><table class="table table-editorial mb-0">
+                  <thead><tr><th>Order ID</th><th>Customer</th><th>Payment</th><th>Total</th><th>Status</th></tr></thead>
+                  <tbody>${recentOrders.map((o) => `
+                    <tr>
+                      <td class="fw-semibold">${escapeHtml(o.orderId || o.id)}</td>
+                      <td><div>${escapeHtml(o.customerName || "Guest")}</div><small class="text-secondary">${escapeHtml(formatDateTime(o.createdAt))}</small></td>
+                      <td><span class="badge text-bg-light border">${escapeHtml(o.paymentMethod || "—")}</span></td>
+                      <td class="fw-semibold">${escapeHtml(formatCurrency(o.total))}</td>
+                      <td><span class="status-pill status-${escapeHtml(o.status || "Pending")}">${escapeHtml(o.status || "Pending")}</span></td>
+                    </tr>`).join("")}
+                  </tbody>
+                </table></div>`}
             </div>
           </div>
 
@@ -1677,96 +1701,51 @@
                 <h3 class="h6 mb-0 fw-semibold">Low & Out-of-Stock Alerts</h3>
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="inventory">Manage Stock</button>
               </div>
-              ${stockAlerts.length === 0 ? `
-                <div class="p-4 text-center text-secondary small">
-                  <i class="bi bi-check2-circle fs-3 d-block mb-2 text-success opacity-75"></i>
-                  All products are well stocked.
-                </div>
-              ` : `
-                <div class="list-group list-group-flush">
-                  ${stockAlerts.map(({ product, stock }) => {
-                    const isOut = stock.total === 0;
-                    const sizeDetails = isOut
-                      ? "All sizes sold out"
-                      : stock.lowSizes.map(([sz, q]) => `${sz}: ${q}`).join(", ") || `Total left: ${stock.total}`;
-                    return `
-                      <div class="list-group-item d-flex justify-content-between align-items-center py-2.5">
-                        <div class="overflow-hidden me-2">
-                          <div class="fw-medium small text-truncate">${escapeHtml(product.title)}</div>
-                          <div class="text-secondary" style="font-size: 0.75rem;">
-                            ${escapeHtml(product.color || "—")} · ${escapeHtml(sizeDetails)}
-                          </div>
-                        </div>
-                        <span class="badge ${isOut ? "text-bg-danger" : "text-bg-warning"}">
-                          ${isOut ? "Out" : `${stock.total} left`}
-                        </span>
-                      </div>
-                    `;
-                  }).join("")}
-                </div>
-              `}
+              ${stockAlerts.length === 0 ? `<div class="p-4 text-center text-secondary small"><i class="bi bi-check2-circle fs-3 d-block mb-2 text-success opacity-75"></i>All products are well stocked.</div>` : `
+                <div class="list-group list-group-flush">${stockAlerts.map(({ product, stock }) => {
+                  const isOut = stock.total === 0;
+                  const sizeDetails = isOut ? "All sizes sold out" : stock.lowSizes.map(([sz, q]) => `${sz}: ${q}`).join(", ") || `Total left: ${stock.total}`;
+                  return `<div class="list-group-item d-flex justify-content-between align-items-center py-2.5">
+                    <div class="overflow-hidden me-2">
+                      <div class="fw-medium small text-truncate">${escapeHtml(product.title)}</div>
+                      <div class="text-secondary" style="font-size:0.75rem;">${escapeHtml(product.color || "—")} · ${escapeHtml(sizeDetails)}</div>
+                    </div>
+                    <span class="badge ${isOut ? "text-bg-danger" : "text-bg-warning"}">${isOut ? "Out" : `${stock.total} left`}</span>
+                  </div>`;
+                }).join("")}</div>`}
             </div>
           </div>
         </div>
 
-        <!-- Best-Selling Products & Recent Customers -->
         <div class="row g-3">
           <div class="col-lg-6">
             <div class="admin-card overflow-hidden h-100">
-              <div class="p-3 border-bottom">
-                <h3 class="h6 mb-0 fw-semibold">Best-Selling Products</h3>
-              </div>
-              ${bestSellers.length === 0 ? `
-                <div class="p-4 text-center text-secondary small">No product sales in this period yet.</div>
-              ` : `
-                <div class="list-group list-group-flush">
-                  ${bestSellers.map((item, idx) => `
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                      <div class="d-flex align-items-center gap-2 overflow-hidden">
-                        <span class="badge text-bg-dark">${idx + 1}</span>
-                        <span class="small fw-medium text-truncate">${escapeHtml(item.title)}</span>
-                      </div>
-                      <div class="text-end flex-shrink-0 ms-2">
-                        <div class="small fw-semibold">${escapeHtml(formatCurrency(item.revenue))}</div>
-                        <div class="text-secondary" style="font-size: 0.72rem;">${item.units} units</div>
-                      </div>
-                    </div>
-                  `).join("")}
-                </div>
-              `}
+              <div class="p-3 border-bottom"><h3 class="h6 mb-0 fw-semibold">Best-Selling Products</h3></div>
+              ${bestSellers.length === 0 ? `<div class="p-4 text-center text-secondary small">No product sales in this period yet.</div>` : `
+                <div class="list-group list-group-flush">${bestSellers.map((item, idx) => `
+                  <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-2 overflow-hidden"><span class="badge text-bg-dark">${idx + 1}</span><span class="small fw-medium text-truncate">${escapeHtml(item.title)}</span></div>
+                    <div class="text-end flex-shrink-0 ms-2"><div class="small fw-semibold">${escapeHtml(formatCurrency(item.revenue))}</div><div class="text-secondary" style="font-size:0.72rem;">${item.units} units</div></div>
+                  </div>`).join("")}</div>`}
             </div>
           </div>
-
           <div class="col-lg-6">
             <div class="admin-card overflow-hidden h-100">
               <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
                 <h3 class="h6 mb-0 fw-semibold">Recent Customers</h3>
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="customers">Directory</button>
               </div>
-              ${recentCustomers.length === 0 ? `
-                <div class="p-4 text-center text-secondary small">No customer activity recorded yet.</div>
-              ` : `
-                <div class="list-group list-group-flush">
-                  ${recentCustomers.map((c) => `
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                      <div class="overflow-hidden me-2">
-                        <div class="small fw-medium text-truncate">${escapeHtml(c.name)}</div>
-                        <div class="text-secondary" style="font-size: 0.75rem;">${escapeHtml(c.contact)}</div>
-                      </div>
-                      <div class="text-end flex-shrink-0">
-                        <span class="badge ${c.type === "Registered" ? "text-bg-dark" : "text-bg-light border"}">${c.type}</span>
-                        <div class="text-secondary mt-1" style="font-size: 0.7rem;">${escapeHtml(formatDateShort(c.date))}</div>
-                      </div>
-                    </div>
-                  `).join("")}
-                </div>
-              `}
+              ${recentCustomers.length === 0 ? `<div class="p-4 text-center text-secondary small">No customer activity recorded yet.</div>` : `
+                <div class="list-group list-group-flush">${recentCustomers.map((c) => `
+                  <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <div class="overflow-hidden me-2"><div class="small fw-medium text-truncate">${escapeHtml(c.name)}</div><div class="text-secondary" style="font-size:0.75rem;">${escapeHtml(c.contact)}</div></div>
+                    <div class="text-end flex-shrink-0"><span class="badge ${c.type === "Registered" ? "text-bg-dark" : "text-bg-light border"}">${c.type}</span><div class="text-secondary mt-1" style="font-size:0.7rem;">${escapeHtml(formatDateShort(c.date))}</div></div>
+                  </div>`).join("")}</div>`}
             </div>
           </div>
         </div>
       `;
 
-      // Bind dashboard filter controls
       container.querySelectorAll(".js-date-preset").forEach((btn) => {
         btn.addEventListener("click", () => {
           state.dashboardFilter.preset = btn.getAttribute("data-preset");
@@ -1777,14 +1756,8 @@
       document.getElementById("applyCustomDateBtn").addEventListener("click", () => {
         const s = document.getElementById("customStartDate").value;
         const e = document.getElementById("customEndDate").value;
-        if (!s || !e) {
-          showToast("Select both start and end dates.", "warning");
-          return;
-        }
-        if (new Date(s) > new Date(e)) {
-          showToast("Start date cannot be after end date.", "warning");
-          return;
-        }
+        if (!s || !e) return showToast("Select both start and end dates.", "warning");
+        if (new Date(s) > new Date(e)) return showToast("Start date cannot be after end date.", "warning");
         state.dashboardFilter = { preset: "custom", startDate: s, endDate: e };
         renderDashboard();
       });
@@ -1799,7 +1772,6 @@
     function renderDashboardCharts(activeOrders, allFilteredOrders) {
       destroyDashboardCharts();
 
-      // 1. Sales Overview (group active revenue by YYYY-MM-DD)
       const dailyMap = new Map();
       activeOrders.forEach((o) => {
         const d = toDateObj(o.createdAt);
@@ -1807,11 +1779,8 @@
         const key = d.toISOString().slice(0, 10);
         dailyMap.set(key, (dailyMap.get(key) || 0) + (Number(o.total) || 0));
       });
-
       const sortedDays = Array.from(dailyMap.keys()).sort();
-      const labels = sortedDays.length
-        ? sortedDays.map((k) => formatDateShort(new Date(`${k}T00:00:00`)))
-        : ["No sales yet"];
+      const labels = sortedDays.length ? sortedDays.map((k) => formatDateShort(new Date(`${k}T00:00:00`))) : ["No sales yet"];
       const values = sortedDays.length ? sortedDays.map((k) => dailyMap.get(k)) : [0];
 
       const salesCtx = document.getElementById("salesOverviewChart");
@@ -1835,27 +1804,15 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false }
-            },
-            scales: {
-              y: {
-                beginAtZero: true,
-                grid: { color: "#EFECE6" }
-              },
-              x: {
-                grid: { display: false }
-              }
-            }
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, grid: { color: "#EFECE6" } }, x: { grid: { display: false } } }
           }
         });
       }
 
-      // 2. Order Status Doughnut
       const statuses = ["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"];
       const counts = statuses.map((st) => allFilteredOrders.filter((o) => o.status === st).length);
       const hasAny = counts.some((c) => c > 0);
-
       const statusCtx = document.getElementById("orderStatusChart");
       if (statusCtx) {
         state.charts.statusChart = new Chart(statusCtx, {
@@ -1864,9 +1821,7 @@
             labels: hasAny ? statuses : ["No orders"],
             datasets: [{
               data: hasAny ? counts : [1],
-              backgroundColor: hasAny
-                ? ["#E5A910", "#1976D2", "#6A1B9A", "#2E7D32", "#E3312F"]
-                : ["#E5E0D8"],
+              backgroundColor: hasAny ? ["#E5A910", "#1976D2", "#6A1B9A", "#2E7D32", "#E3312F"] : ["#E5E0D8"],
               borderWidth: 0
             }]
           },
@@ -1874,31 +1829,1492 @@
             responsive: true,
             maintainAspectRatio: false,
             cutout: "66%",
-            plugins: {
-              legend: {
-                position: "bottom",
-                labels: { boxWidth: 10, font: { size: 11 } }
-              }
-            }
+            plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } }
           }
         });
       }
     }
 
     /* =========================================================================
-       9. ROUTE DISPATCHER (PHASES 4–11 PLUG IN HERE)
+       8. PHASE 4A — PRODUCT MANAGEMENT (CRUD, ADAPTIVE SIZES, PREVIEWS, CSV)
+    ========================================================================= */
+    function resetProductFormState() {
+      const firstCat = getAvailableCategoryNames()[0] || "T-Shirts";
+      const presets = getSizePresetsForCategory(firstCat);
+      const map = {};
+      presets.forEach((sz) => { map[sz] = 0; });
+      state.productUi.editingId = null;
+      state.productUi.sizesMap = map;
+      state.productUi.imageUrls = [""];
+    }
+
+    function renderProductsPage() {
+      const container = document.getElementById("pageContainer");
+      if (!state.productUi.editingId && Object.keys(state.productUi.sizesMap).length === 0) {
+        resetProductFormState();
+      }
+
+      container.innerHTML = `
+        <!-- Product Editor Form Card -->
+        <div class="admin-card p-3 p-md-4 mb-4" id="productFormCard">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+            <div>
+              <span class="badge text-bg-warning d-none mb-1" id="productEditingBadge">EDITING PRODUCT</span>
+              <h3 class="h5 mb-0" id="productFormHeading">Add New Product</h3>
+              <small class="text-secondary">Each colourway is stored as its own product document. Share a Style Code to link "More Colors".</small>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="cancelProductEditBtn">
+                <i class="bi bi-x-lg me-1"></i> Cancel Edit
+              </button>
+              <button type="button" class="btn btn-outline-dark btn-sm" id="exportProductsCsvBtn" title="Export products to CSV">
+                <i class="bi bi-download me-1"></i> Export CSV
+              </button>
+              <label class="btn btn-outline-dark btn-sm mb-0" title="Import products from CSV">
+                <i class="bi bi-upload me-1"></i> Import CSV
+                <input type="file" id="importProductsCsvInput" accept=".csv,text/csv" class="d-none" />
+              </label>
+            </div>
+          </div>
+
+          <form id="productForm" novalidate>
+            <div class="row g-3">
+              <div class="col-md-5">
+                <label for="prodTitle" class="form-label small fw-semibold">Product Title *</label>
+                <input type="text" class="form-control form-control-sm" id="prodTitle" placeholder="e.g. Premium Cotton Crewneck T-Shirt" required />
+              </div>
+
+              <div class="col-md-3">
+                <label for="prodCategory" class="form-label small fw-semibold">Category *</label>
+                <select class="form-select form-select-sm" id="prodCategory" required></select>
+              </div>
+
+              <div class="col-md-2">
+                <label for="prodPrice" class="form-label small fw-semibold">Price (${escapeHtml(state.settings.currencySymbol || "₹")}) *</label>
+                <input type="number" class="form-control form-control-sm" id="prodPrice" min="1" step="1" placeholder="799" required />
+              </div>
+
+              <div class="col-md-2">
+                <label for="prodBrand" class="form-label small fw-semibold">Brand</label>
+                <select class="form-select form-select-sm" id="prodBrand"></select>
+              </div>
+
+              <div class="col-md-3">
+                <label for="prodColor" class="form-label small fw-semibold">Colour *</label>
+                <input type="text" class="form-control form-control-sm" id="prodColor" placeholder="e.g. Jet Black" required />
+              </div>
+
+              <div class="col-md-3">
+                <label for="prodStyleCode" class="form-label small fw-semibold">Style Code *</label>
+                <input type="text" class="form-control form-control-sm text-uppercase" id="prodStyleCode" placeholder="e.g. TS100" required />
+              </div>
+
+              <div class="col-md-6">
+                <label for="prodDescription" class="form-label small fw-semibold">Description</label>
+                <input type="text" class="form-control form-control-sm" id="prodDescription" placeholder="Fabric, fit, wash care, and styling notes" />
+              </div>
+
+              <!-- Image URLs Manager -->
+              <div class="col-lg-6">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label class="form-label small fw-semibold mb-0">Product Image URLs (HTTPS) *</label>
+                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" id="addImageUrlBtn" style="color:#A67800;">
+                    <i class="bi bi-plus-circle me-1"></i>Add URL
+                  </button>
+                </div>
+                <div id="imageUrlRows" class="d-flex flex-column gap-2 mb-2"></div>
+                <div id="imagePreviewStrip" class="d-flex flex-wrap gap-2 mt-2"></div>
+              </div>
+
+              <!-- Category-Adaptive Size Stock Grid -->
+              <div class="col-lg-6">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label class="form-label small fw-semibold mb-0">Size-Level Stock Quantities *</label>
+                  <div class="input-group input-group-sm" style="max-width: 195px;">
+                    <input type="text" class="form-control" id="customSizeInput" placeholder="Custom size (e.g. 3XL)" />
+                    <button type="button" class="btn btn-outline-secondary" id="addCustomSizeBtn">Add</button>
+                  </div>
+                </div>
+                <div id="sizeGridContainer" class="row g-2"></div>
+                <small class="text-secondary d-block mt-1" style="font-size:0.74rem;">
+                  Switching categories automatically adapts the size grid while preserving non-zero stock values.
+                </small>
+              </div>
+
+              <!-- Toggles & Submit -->
+              <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3 pt-2 border-top">
+                <div class="d-flex flex-wrap gap-4">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="prodIsActive" checked />
+                    <label class="form-check-label small fw-medium" for="prodIsActive">Published (Visible on Storefront)</label>
+                  </div>
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="prodIsFeatured" />
+                    <label class="form-check-label small fw-medium" for="prodIsFeatured">Featured in "Trending Now"</label>
+                  </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" id="resetProductBtn">Reset</button>
+                  <button type="submit" class="btn btn-admin-dark btn-sm px-4" id="saveProductBtn">
+                    <span class="btn-label">Save Product</span>
+                    <span class="spinner-border spinner-border-sm ms-2 d-none" role="status"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Filter & Search Bar -->
+        <div class="admin-card p-3 mb-3">
+          <div class="row g-2 align-items-center">
+            <div class="col-md-4">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                <input type="search" class="form-control" id="prodSearchInput" placeholder="Search title, colour, category, style code..." value="${escapeHtml(state.productUi.search)}" />
+              </div>
+            </div>
+            <div class="col-6 col-md-2">
+              <select class="form-select form-select-sm" id="prodFilterCategory"></select>
+            </div>
+            <div class="col-6 col-md-2">
+              <select class="form-select form-select-sm" id="prodFilterStatus">
+                <option value="all" ${state.productUi.status === "all" ? "selected" : ""}>All Statuses</option>
+                <option value="active" ${state.productUi.status === "active" ? "selected" : ""}>Published</option>
+                <option value="hidden" ${state.productUi.status === "hidden" ? "selected" : ""}>Hidden</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <select class="form-select form-select-sm" id="prodFilterStock">
+                <option value="all" ${state.productUi.stock === "all" ? "selected" : ""}>All Stock</option>
+                <option value="in" ${state.productUi.stock === "in" ? "selected" : ""}>In Stock</option>
+                <option value="low" ${state.productUi.stock === "low" ? "selected" : ""}>Low Stock</option>
+                <option value="out" ${state.productUi.stock === "out" ? "selected" : ""}>Out of Stock</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <select class="form-select form-select-sm" id="prodSortSelect">
+                <option value="newest" ${state.productUi.sort === "newest" ? "selected" : ""}>Newest First</option>
+                <option value="price-asc" ${state.productUi.sort === "price-asc" ? "selected" : ""}>Price: Low to High</option>
+                <option value="price-desc" ${state.productUi.sort === "price-desc" ? "selected" : ""}>Price: High to Low</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Product Listing Table -->
+        <div class="admin-card overflow-hidden">
+          <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+            <h3 class="h6 mb-0 fw-semibold">Product Catalogue</h3>
+            <span class="small text-secondary" id="productsCountLabel">0 products</span>
+          </div>
+          <div id="productsTableMount"></div>
+        </div>
+      `;
+
+      populateProductSelectOptions();
+      renderImageUrlInputs();
+      renderSizeStockGrid();
+      bindProductPageEvents();
+      refreshProductsTable();
+    }
+
+    function populateProductSelectOptions() {
+      const catSelect = document.getElementById("prodCategory");
+      const filterCatSelect = document.getElementById("prodFilterCategory");
+      const brandSelect = document.getElementById("prodBrand");
+      const categories = getAvailableCategoryNames();
+
+      if (catSelect) {
+        const currentVal = catSelect.value || categories[0];
+        catSelect.innerHTML = categories
+          .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
+          .join("");
+        if (categories.includes(currentVal)) catSelect.value = currentVal;
+      }
+
+      if (filterCatSelect) {
+        filterCatSelect.innerHTML = `<option value="all">All Categories</option>` + categories
+          .map((c) => `<option value="${escapeHtml(c)}" ${state.productUi.category === c ? "selected" : ""}>${escapeHtml(c)}</option>`)
+          .join("");
+      }
+
+      if (brandSelect) {
+        const currentBrand = brandSelect.value || "";
+        const brandNames = state.brands.filter((b) => b.isActive !== false).map((b) => b.name);
+        brandSelect.innerHTML = `<option value="">None / In-House</option>` + brandNames
+          .map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`)
+          .join("");
+        if (brandNames.includes(currentBrand)) brandSelect.value = currentBrand;
+      }
+    }
+
+    function renderImageUrlInputs() {
+      const rowsEl = document.getElementById("imageUrlRows");
+      if (!rowsEl) return;
+      if (state.productUi.imageUrls.length === 0) state.productUi.imageUrls = [""];
+
+      rowsEl.innerHTML = state.productUi.imageUrls.map((url, idx) => `
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-light">#${idx + 1}</span>
+          <input
+            type="url"
+            class="form-control js-image-url-input"
+            data-index="${idx}"
+            placeholder="https://example.com/product-photo.jpg"
+            value="${escapeHtml(url)}"
+            ${idx === 0 ? "required" : ""}
+          />
+          <button
+            type="button"
+            class="btn btn-outline-danger js-remove-image-url"
+            data-index="${idx}"
+            ${state.productUi.imageUrls.length === 1 ? "disabled" : ""}
+            aria-label="Remove image URL"
+          >
+            <i class="bi bi-trash"></i>
+          </button>
+        </div>
+      `).join("");
+
+      rowsEl.querySelectorAll(".js-image-url-input").forEach((input) => {
+        input.addEventListener("input", (e) => {
+          const i = Number(e.target.getAttribute("data-index"));
+          state.productUi.imageUrls[i] = e.target.value.trim();
+          renderImagePreviewStrip();
+        });
+      });
+
+      rowsEl.querySelectorAll(".js-remove-image-url").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.getAttribute("data-index"));
+          state.productUi.imageUrls.splice(i, 1);
+          renderImageUrlInputs();
+        });
+      });
+
+      renderImagePreviewStrip();
+    }
+
+    function renderImagePreviewStrip() {
+      const strip = document.getElementById("imagePreviewStrip");
+      if (!strip) return;
+      const validUrls = state.productUi.imageUrls.filter((u) => u.length > 0);
+      if (validUrls.length === 0) {
+        strip.innerHTML = `<span class="small text-muted">Enter image URLs above to preview photos before saving.</span>`;
+        return;
+      }
+
+      strip.innerHTML = validUrls.map((url, idx) => `
+        <div class="preview-tile" data-preview-idx="${idx}">
+          <img src="${escapeHtml(url)}" alt="Preview ${idx + 1}" />
+        </div>
+      `).join("");
+
+      strip.querySelectorAll(".preview-tile img").forEach((img) => {
+        img.addEventListener("error", () => {
+          const tile = img.parentElement;
+          tile.classList.add("broken");
+          tile.innerHTML = `<i class="bi bi-exclamation-octagon-fill fs-5 mb-1"></i><span>Broken URL</span>`;
+        });
+      });
+    }
+
+    function renderSizeStockGrid() {
+      const grid = document.getElementById("sizeGridContainer");
+      if (!grid) return;
+      const entries = Object.entries(state.productUi.sizesMap);
+
+      grid.innerHTML = entries.map(([size, qty]) => `
+        <div class="col-4 col-sm-3 col-md-4 col-xl-3">
+          <div class="border rounded p-2 bg-light">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="small fw-bold mb-0">${escapeHtml(size)}</label>
+              ${entries.length > 1 ? `
+                <button type="button" class="btn btn-link btn-sm p-0 text-danger js-remove-size" data-size="${escapeHtml(size)}" title="Remove size">
+                  <i class="bi bi-x"></i>
+                </button>` : ""}
+            </div>
+            <input
+              type="number"
+              class="form-control form-control-sm js-size-qty-input"
+              data-size="${escapeHtml(size)}"
+              min="0"
+              step="1"
+              value="${Math.max(0, Number(qty) || 0)}"
+              aria-label="Stock for size ${escapeHtml(size)}"
+            />
+          </div>
+        </div>
+      `).join("");
+
+      grid.querySelectorAll(".js-size-qty-input").forEach((input) => {
+        input.addEventListener("input", (e) => {
+          const sz = e.target.getAttribute("data-size");
+          const val = Math.max(0, parseInt(e.target.value, 10) || 0);
+          state.productUi.sizesMap[sz] = val;
+        });
+      });
+
+      grid.querySelectorAll(".js-remove-size").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sz = btn.getAttribute("data-size");
+          delete state.productUi.sizesMap[sz];
+          renderSizeStockGrid();
+        });
+      });
+    }
+
+    function adaptSizesForCategory(categoryName) {
+      const presets = getSizePresetsForCategory(categoryName);
+      const nextMap = {};
+      // Preserve any existing non-zero stock quantities first
+      Object.entries(state.productUi.sizesMap).forEach(([sz, qty]) => {
+        if ((Number(qty) || 0) > 0) nextMap[sz] = Number(qty);
+      });
+      // Ensure all preset sizes for the selected category exist
+      presets.forEach((sz) => {
+        if (!(sz in nextMap)) {
+          nextMap[sz] = Math.max(0, Number(state.productUi.sizesMap[sz]) || 0);
+        }
+      });
+      state.productUi.sizesMap = nextMap;
+      renderSizeStockGrid();
+    }
+
+    function enterProductEditMode(product) {
+      state.productUi.editingId = product.id;
+      state.productUi.imageUrls = Array.isArray(product.imageUrls) && product.imageUrls.length
+        ? [...product.imageUrls]
+        : [""];
+      state.productUi.sizesMap = product.sizes && Object.keys(product.sizes).length
+        ? { ...product.sizes }
+        : { S: 0, M: 0, L: 0, XL: 0, XXL: 0 };
+
+      // Ensure category option exists even if custom
+      const catSelect = document.getElementById("prodCategory");
+      if (product.category && !Array.from(catSelect.options).some((o) => o.value === product.category)) {
+        catSelect.insertAdjacentHTML("beforeend", `<option value="${escapeHtml(product.category)}">${escapeHtml(product.category)}</option>`);
+      }
+
+      document.getElementById("prodTitle").value = product.title || "";
+      catSelect.value = product.category || getAvailableCategoryNames()[0];
+      document.getElementById("prodPrice").value = product.price ?? "";
+      document.getElementById("prodBrand").value = product.brand || "";
+      document.getElementById("prodColor").value = product.color || "";
+      document.getElementById("prodStyleCode").value = product.styleCode || "";
+      document.getElementById("prodDescription").value = product.description || "";
+      document.getElementById("prodIsActive").checked = product.isActive !== false;
+      document.getElementById("prodIsFeatured").checked = Boolean(product.isFeatured);
+
+      renderImageUrlInputs();
+      renderSizeStockGrid();
+
+      // Highlight form in edit mode
+      document.getElementById("productFormCard").classList.add("admin-card-editing");
+      document.getElementById("productEditingBadge").classList.remove("d-none");
+      document.getElementById("productFormHeading").textContent = `Edit Product — ${product.title}`;
+      document.getElementById("cancelProductEditBtn").classList.remove("d-none");
+      document.querySelector("#saveProductBtn .btn-label").textContent = "Update Product";
+      document.getElementById("productFormCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function exitProductEditMode() {
+      resetProductFormState();
+      const form = document.getElementById("productForm");
+      if (form) {
+        form.reset();
+        form.classList.remove("was-validated");
+        document.getElementById("prodIsActive").checked = true;
+        document.getElementById("prodIsFeatured").checked = false;
+      }
+      document.getElementById("productFormCard")?.classList.remove("admin-card-editing");
+      document.getElementById("productEditingBadge")?.classList.add("d-none");
+      const heading = document.getElementById("productFormHeading");
+      if (heading) heading.textContent = "Add New Product";
+      document.getElementById("cancelProductEditBtn")?.classList.add("d-none");
+      const btnLabel = document.querySelector("#saveProductBtn .btn-label");
+      if (btnLabel) btnLabel.textContent = "Save Product";
+
+      renderImageUrlInputs();
+      renderSizeStockGrid();
+    }
+
+    function bindProductPageEvents() {
+      document.getElementById("prodCategory").addEventListener("change", (e) => {
+        adaptSizesForCategory(e.target.value);
+      });
+
+      document.getElementById("addImageUrlBtn").addEventListener("click", () => {
+        state.productUi.imageUrls.push("");
+        renderImageUrlInputs();
+      });
+
+      document.getElementById("addCustomSizeBtn").addEventListener("click", () => {
+        const input = document.getElementById("customSizeInput");
+        const sz = input.value.trim().toUpperCase();
+        if (!sz) return showToast("Enter a size label first.", "warning");
+        if (sz in state.productUi.sizesMap) return showToast(`Size "${sz}" already exists.`, "warning");
+        state.productUi.sizesMap[sz] = 0;
+        input.value = "";
+        renderSizeStockGrid();
+      });
+
+      document.getElementById("cancelProductEditBtn").addEventListener("click", exitProductEditMode);
+      document.getElementById("resetProductBtn").addEventListener("click", exitProductEditMode);
+
+      // Save / Update Product
+      document.getElementById("productForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        if (!form.checkValidity()) {
+          form.classList.add("was-validated");
+          showToast("Please complete all required product fields.", "warning");
+          return;
+        }
+
+        const cleanUrls = state.productUi.imageUrls.map((u) => u.trim()).filter(Boolean);
+        if (cleanUrls.length === 0 || !cleanUrls.every(isValidHttpsUrl)) {
+          showToast("Provide at least one valid HTTP/HTTPS image URL.", "warning");
+          return;
+        }
+
+        const cleanSizes = {};
+        Object.entries(state.productUi.sizesMap).forEach(([sz, qty]) => {
+          cleanSizes[sz] = Math.max(0, parseInt(qty, 10) || 0);
+        });
+        if (Object.keys(cleanSizes).length === 0) {
+          showToast("Add at least one size.", "warning");
+          return;
+        }
+
+        const payload = {
+          title: document.getElementById("prodTitle").value.trim(),
+          category: document.getElementById("prodCategory").value.trim(),
+          brand: document.getElementById("prodBrand").value.trim(),
+          price: Math.max(1, Number(document.getElementById("prodPrice").value) || 0),
+          color: document.getElementById("prodColor").value.trim(),
+          styleCode: document.getElementById("prodStyleCode").value.trim().toUpperCase(),
+          description: document.getElementById("prodDescription").value.trim(),
+          imageUrls: cleanUrls,
+          sizes: cleanSizes,
+          isActive: document.getElementById("prodIsActive").checked,
+          isFeatured: document.getElementById("prodIsFeatured").checked,
+          updatedAt: serverTimestamp()
+        };
+
+        const saveBtn = document.getElementById("saveProductBtn");
+        setButtonLoading(saveBtn, true);
+
+        try {
+          if (state.productUi.editingId) {
+            const editId = state.productUi.editingId;
+            await updateDoc(doc(db, "products", editId), payload);
+            logAdminActivity("product_updated", editId, { title: payload.title, price: payload.price });
+            showToast(`Updated "${payload.title}".`, "success");
+          } else {
+            const ref = await addDoc(collection(db, "products"), {
+              ...payload,
+              createdAt: serverTimestamp()
+            });
+            logAdminActivity("product_created", ref.id, { title: payload.title, styleCode: payload.styleCode });
+            showToast(`Added "${payload.title}" to catalogue.`, "success");
+          }
+          exitProductEditMode();
+        } catch (err) {
+          showToast(`Failed to save product: ${err.message}`, "danger");
+        } finally {
+          setButtonLoading(saveBtn, false);
+        }
+      });
+
+      // Filters & Search
+      document.getElementById("prodSearchInput").addEventListener("input", (e) => {
+        state.productUi.search = e.target.value;
+        refreshProductsTable();
+      });
+      document.getElementById("prodFilterCategory").addEventListener("change", (e) => {
+        state.productUi.category = e.target.value;
+        refreshProductsTable();
+      });
+      document.getElementById("prodFilterStatus").addEventListener("change", (e) => {
+        state.productUi.status = e.target.value;
+        refreshProductsTable();
+      });
+      document.getElementById("prodFilterStock").addEventListener("change", (e) => {
+        state.productUi.stock = e.target.value;
+        refreshProductsTable();
+      });
+      document.getElementById("prodSortSelect").addEventListener("change", (e) => {
+        state.productUi.sort = e.target.value;
+        refreshProductsTable();
+      });
+
+      // CSV Export
+      document.getElementById("exportProductsCsvBtn").addEventListener("click", exportProductsToCsv);
+
+      // CSV Import
+      document.getElementById("importProductsCsvInput").addEventListener("change", handleProductsCsvImport);
+    }
+
+    function refreshProductsTable() {
+      const mount = document.getElementById("productsTableMount");
+      const countLabel = document.getElementById("productsCountLabel");
+      if (!mount) return;
+
+      const q = state.productUi.search.trim().toLowerCase();
+      let list = state.products.filter((p) => {
+        if (q) {
+          const hay = `${p.title || ""} ${p.color || ""} ${p.category || ""} ${p.styleCode || ""} ${p.brand || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (state.productUi.category !== "all" && p.category !== state.productUi.category) return false;
+        if (state.productUi.status === "active" && !p.isActive) return false;
+        if (state.productUi.status === "hidden" && p.isActive) return false;
+
+        const stock = getProductStockSummary(p);
+        if (state.productUi.stock === "in" && stock.total === 0) return false;
+        if (state.productUi.stock === "low" && !(stock.total > 0 && (stock.lowSizes.length > 0 || stock.total <= 3))) return false;
+        if (state.productUi.stock === "out" && stock.total > 0) return false;
+        return true;
+      });
+
+      if (state.productUi.sort === "price-asc") {
+        list.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+      } else if (state.productUi.sort === "price-desc") {
+        list.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+      } else {
+        list.sort((a, b) => (toDateObj(b.createdAt)?.getTime() || 0) - (toDateObj(a.createdAt)?.getTime() || 0));
+      }
+
+      if (countLabel) countLabel.textContent = `${list.length} of ${state.products.length} products`;
+
+      if (list.length === 0) {
+        mount.innerHTML = `
+          <div class="p-5 text-center text-secondary small">
+            <i class="bi bi-bag-x fs-2 d-block mb-2 opacity-50"></i>
+            No products match your current filters.
+          </div>`;
+        return;
+      }
+
+      mount.innerHTML = `
+        <div class="table-responsive">
+          <table class="table table-editorial mb-0">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Category / Code</th>
+                <th>Price</th>
+                <th>Size Stock</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map((p) => {
+                const stock = getProductStockSummary(p);
+                const thumb = Array.isArray(p.imageUrls) && p.imageUrls[0] ? p.imageUrls[0] : "";
+                return `
+                  <tr>
+                    <td>
+                      <div class="d-flex align-items-center gap-2.5">
+                        ${thumb
+                          ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(p.title)}" class="product-thumb" />`
+                          : `<div class="product-thumb d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image"></i></div>`}
+                        <div>
+                          <div class="fw-semibold">${escapeHtml(p.title)}</div>
+                          <div class="small text-secondary">
+                            Colour: <strong>${escapeHtml(p.color || "—")}</strong>
+                            ${p.isFeatured ? '<span class="badge text-bg-warning ms-1">Trending</span>' : ""}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="small fw-medium">${escapeHtml(p.category || "—")}</div>
+                      <code class="small text-secondary">${escapeHtml(p.styleCode || "—")}</code>
+                    </td>
+                    <td class="fw-semibold">${escapeHtml(formatCurrency(p.price))}</td>
+                    <td>
+                      <div class="small fw-semibold mb-1 ${stock.total === 0 ? "text-danger" : ""}">Total: ${stock.total}</div>
+                      <div class="d-flex flex-wrap gap-1">
+                        ${stock.entries.map(([sz, qty]) => {
+                          const cls = qty === 0 ? "size-pill-out" : qty <= 3 ? "size-pill-low" : "";
+                          return `<span class="size-pill ${cls}">${escapeHtml(sz)}: ${qty}</span>`;
+                        }).join("")}
+                      </div>
+                    </td>
+                    <td>
+                      <span class="badge ${p.isActive ? "text-bg-success" : "text-bg-secondary"}">
+                        ${p.isActive ? "Published" : "Hidden"}
+                      </span>
+                    </td>
+                    <td class="small text-secondary">${escapeHtml(formatDateShort(p.createdAt))}</td>
+                    <td class="text-end text-nowrap">
+                      <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary js-view-prod" data-id="${p.id}" title="View"><i class="bi bi-eye"></i></button>
+                        <button type="button" class="btn btn-outline-dark js-edit-prod" data-id="${p.id}" title="Edit"><i class="bi bi-pencil"></i></button>
+                        <button type="button" class="btn btn-outline-secondary js-toggle-prod" data-id="${p.id}" title="${p.isActive ? "Hide" : "Publish"}">
+                          <i class="bi ${p.isActive ? "bi-eye-slash" : "bi-check-circle"}"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-danger js-delete-prod" data-id="${p.id}" title="Delete"><i class="bi bi-trash"></i></button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      // Bind row actions
+      mount.querySelectorAll(".js-view-prod").forEach((btn) => {
+        btn.addEventListener("click", () => openProductViewModal(btn.getAttribute("data-id")));
+      });
+      mount.querySelectorAll(".js-edit-prod").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const prod = state.products.find((p) => p.id === btn.getAttribute("data-id"));
+          if (prod) enterProductEditMode(prod);
+        });
+      });
+      mount.querySelectorAll(".js-toggle-prod").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const prod = state.products.find((p) => p.id === btn.getAttribute("data-id"));
+          if (!prod) return;
+          const nextState = !prod.isActive;
+          try {
+            await updateDoc(doc(db, "products", prod.id), { isActive: nextState, updatedAt: serverTimestamp() });
+            logAdminActivity("product_visibility_changed", prod.id, { title: prod.title, isActive: nextState });
+            showToast(nextState ? `"${prod.title}" published.` : `"${prod.title}" hidden from storefront.`, "dark");
+          } catch (err) {
+            showToast(`Failed to update visibility: ${err.message}`, "danger");
+          }
+        });
+      });
+      mount.querySelectorAll(".js-delete-prod").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const prod = state.products.find((p) => p.id === btn.getAttribute("data-id"));
+          if (!prod) return;
+          showConfirmModal({
+            title: "Delete Product",
+            body: `Permanently delete "${prod.title} (${prod.color})"? Past orders referencing this product will remain intact, but it cannot be restored.`,
+            confirmText: "Delete Product",
+            confirmClass: "btn-danger",
+            onConfirm: async () => {
+              try {
+                await deleteDoc(doc(db, "products", prod.id));
+                if (state.productUi.editingId === prod.id) exitProductEditMode();
+                logAdminActivity("product_deleted", prod.id, { title: prod.title, styleCode: prod.styleCode });
+                showToast(`Deleted "${prod.title}".`, "success");
+              } catch (err) {
+                showToast(`Delete failed: ${err.message}`, "danger");
+              }
+            }
+          });
+        });
+      });
+    }
+
+    function openProductViewModal(productId) {
+      const p = state.products.find((x) => x.id === productId);
+      if (!p) return;
+      const stock = getProductStockSummary(p);
+      document.getElementById("productViewModalTitle").textContent = p.title || "Product Details";
+      document.getElementById("productViewModalBody").innerHTML = `
+        <div class="row g-3">
+          <div class="col-md-5">
+            <div class="d-flex flex-wrap gap-2">
+              ${(p.imageUrls || []).map((url) => `
+                <img src="${escapeHtml(url)}" alt="${escapeHtml(p.title)}" class="rounded border" style="width:100%;max-height:260px;object-fit:cover;" />
+              `).join("") || '<div class="p-4 bg-light text-center text-muted rounded w-100">No images</div>'}
+            </div>
+          </div>
+          <div class="col-md-7">
+            <div class="d-flex gap-2 mb-2">
+              <span class="badge ${p.isActive ? "text-bg-success" : "text-bg-secondary"}">${p.isActive ? "Published" : "Hidden"}</span>
+              ${p.isFeatured ? '<span class="badge text-bg-warning">Featured</span>' : ""}
+              <span class="badge text-bg-light border">${escapeHtml(p.category || "—")}</span>
+            </div>
+            <h4 class="h4 mb-1">${escapeHtml(formatCurrency(p.price))}</h4>
+            <p class="small text-secondary mb-3">
+              Colour: <strong>${escapeHtml(p.color || "—")}</strong> · Style Code: <code>${escapeHtml(p.styleCode || "—")}</code>
+              ${p.brand ? ` · Brand: <strong>${escapeHtml(p.brand)}</strong>` : ""}
+            </p>
+            <p class="small mb-3">${escapeHtml(p.description || "No description provided.")}</p>
+            <h6 class="small text-uppercase text-secondary fw-semibold">Size Inventory (Total: ${stock.total})</h6>
+            <div class="d-flex flex-wrap gap-2">
+              ${stock.entries.map(([sz, qty]) => `
+                <span class="size-pill ${qty === 0 ? "size-pill-out" : qty <= 3 ? "size-pill-low" : ""}">${escapeHtml(sz)}: ${qty}</span>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+      bootstrap.Modal.getOrCreateInstance(document.getElementById("productViewModal")).show();
+    }
+
+    function csvEscape(val) {
+      const s = String(val ?? "");
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+
+    function exportProductsToCsv() {
+      if (state.products.length === 0) return showToast("No products to export.", "warning");
+      const headers = ["title", "category", "brand", "price", "color", "styleCode", "description", "imageUrls", "sizes", "isActive", "isFeatured"];
+      const rows = state.products.map((p) => {
+        const imgs = (p.imageUrls || []).join("|");
+        const sz = Object.entries(p.sizes || {}).map(([k, v]) => `${k}:${v}`).join("|");
+        return [p.title, p.category, p.brand || "", p.price, p.color, p.styleCode, p.description || "", imgs, sz, Boolean(p.isActive), Boolean(p.isFeatured)]
+          .map(csvEscape).join(",");
+      });
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `products-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${state.products.length} products to CSV.`, "success");
+    }
+
+    function parseCsvLine(line) {
+      const result = [];
+      let current = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"' && line[i + 1] === '"') { current += '"'; i++; }
+        else if (ch === '"') { inQuotes = !inQuotes; }
+        else if (ch === "," && !inQuotes) { result.push(current); current = ""; }
+        else { current += ch; }
+      }
+      result.push(current);
+      return result.map((s) => s.trim());
+    }
+
+    async function handleProductsCsvImport(e) {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+        if (lines.length < 2) return showToast("CSV must contain a header row and at least one product.", "warning");
+
+        const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
+        const idxOf = (name) => headers.indexOf(name.toLowerCase());
+        let imported = 0;
+
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCsvLine(lines[i]);
+          const title = cols[idxOf("title")] || "";
+          const category = cols[idxOf("category")] || "T-Shirts";
+          const price = Number(cols[idxOf("price")]) || 0;
+          if (!title || price <= 0) continue;
+
+          const rawImgs = cols[idxOf("imageurls")] || "";
+          const imageUrls = rawImgs.split("|").map((s) => s.trim()).filter(isValidHttpsUrl);
+          const rawSizes = cols[idxOf("sizes")] || "";
+          const sizes = {};
+          if (rawSizes) {
+            rawSizes.split("|").forEach((pair) => {
+              const [k, v] = pair.split(":");
+              if (k) sizes[k.trim()] = Math.max(0, parseInt(v, 10) || 0);
+            });
+          } else {
+            getSizePresetsForCategory(category).forEach((s) => { sizes[s] = 0; });
+          }
+
+          await addDoc(collection(db, "products"), {
+            title,
+            category,
+            brand: cols[idxOf("brand")] || "",
+            price,
+            color: cols[idxOf("color")] || "Default",
+            styleCode: (cols[idxOf("stylecode")] || `IMP${Date.now().toString().slice(-4)}`).toUpperCase(),
+            description: cols[idxOf("description")] || "",
+            imageUrls,
+            sizes,
+            isActive: (cols[idxOf("isactive")] || "true").toLowerCase() !== "false",
+            isFeatured: (cols[idxOf("isfeatured")] || "false").toLowerCase() === "true",
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+          imported++;
+        }
+        logAdminActivity("products_csv_imported", "", { count: imported });
+        showToast(`Imported ${imported} products from CSV.`, "success");
+      } catch (err) {
+        showToast(`CSV import failed: ${err.message}`, "danger");
+      }
+    }
+
+    /* =========================================================================
+       9. PHASE 4B — INVENTORY MANAGEMENT (ATOMIC STOCK IN / OUT / LOGS)
+    ========================================================================= */
+    function renderInventoryPage() {
+      const container = document.getElementById("pageContainer");
+      container.innerHTML = `
+        <!-- Summary Strip -->
+        <div class="row g-3 mb-4" id="inventorySummaryStrip"></div>
+
+        <!-- Filter Bar -->
+        <div class="admin-card p-3 mb-3">
+          <div class="row g-2 align-items-center">
+            <div class="col-md-6">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                <input type="search" class="form-control" id="invSearchInput" placeholder="Search product title, colour, or style code..." value="${escapeHtml(state.inventoryUi.search)}" />
+              </div>
+            </div>
+            <div class="col-md-6 d-flex flex-wrap justify-content-md-end gap-1">
+              ${[["all", "All Products"], ["low", "Low Stock (1–3)"], ["out", "Out of Stock"], ["healthy", "Healthy Stock"]]
+                .map(([key, label]) => `
+                  <button type="button" class="btn btn-sm btn-filter js-inv-filter ${state.inventoryUi.filter === key ? "active" : ""}" data-filter="${key}">${label}</button>
+                `).join("")}
+            </div>
+          </div>
+        </div>
+
+        <!-- Stock Table -->
+        <div class="admin-card overflow-hidden mb-4">
+          <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+            <div>
+              <h3 class="h6 mb-0 fw-semibold">Size-Level Inventory</h3>
+              <small class="text-secondary">Click any size pill or "Adjust Stock" to record an atomic Stock IN, Stock OUT, or Manual Set.</small>
+            </div>
+          </div>
+          <div id="inventoryTableMount"></div>
+        </div>
+
+        <!-- Movement History -->
+        <div class="admin-card overflow-hidden">
+          <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+            <div>
+              <h3 class="h6 mb-0 fw-semibold">Inventory Movement History</h3>
+              <small class="text-secondary">Immutable audit ledger from <code>inventory_logs</code> (latest 100 entries)</small>
+            </div>
+          </div>
+          <div id="inventoryLogsMount"></div>
+        </div>
+      `;
+
+      document.getElementById("invSearchInput").addEventListener("input", (e) => {
+        state.inventoryUi.search = e.target.value;
+        refreshInventoryTable();
+      });
+
+      container.querySelectorAll(".js-inv-filter").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.inventoryUi.filter = btn.getAttribute("data-filter");
+          container.querySelectorAll(".js-inv-filter").forEach((b) => b.classList.toggle("active", b === btn));
+          refreshInventoryTable();
+        });
+      });
+
+      refreshInventoryTable();
+      refreshInventoryLogsTable();
+    }
+
+    function refreshInventoryTable() {
+      const strip = document.getElementById("inventorySummaryStrip");
+      const mount = document.getElementById("inventoryTableMount");
+      if (!mount) return;
+
+      let totalUnits = 0;
+      let lowCount = 0;
+      let outCount = 0;
+      state.products.forEach((p) => {
+        const s = getProductStockSummary(p);
+        totalUnits += s.total;
+        if (s.total === 0) outCount++;
+        else if (s.lowSizes.length > 0 || s.total <= 3) lowCount++;
+      });
+
+      if (strip) {
+        strip.innerHTML = `
+          <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Total Units in Stock</div><div class="kpi-value">${totalUnits.toLocaleString("en-IN")}</div></div></div>
+          <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Tracked SKUs</div><div class="kpi-value">${state.products.length}</div></div></div>
+          <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Low Stock Alerts</div><div class="kpi-value" style="color:#C27803;">${lowCount}</div></div></div>
+          <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Out of Stock</div><div class="kpi-value text-danger">${outCount}</div></div></div>
+        `;
+      }
+
+      const q = state.inventoryUi.search.trim().toLowerCase();
+      const filtered = state.products.filter((p) => {
+        if (q) {
+          const hay = `${p.title || ""} ${p.color || ""} ${p.styleCode || ""} ${p.category || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        const s = getProductStockSummary(p);
+        if (state.inventoryUi.filter === "out") return s.total === 0;
+        if (state.inventoryUi.filter === "low") return s.total > 0 && (s.lowSizes.length > 0 || s.total <= 3);
+        if (state.inventoryUi.filter === "healthy") return s.total > 3 && s.lowSizes.length === 0;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        mount.innerHTML = `<div class="p-4 text-center text-secondary small">No products match this inventory filter.</div>`;
+        return;
+      }
+
+      mount.innerHTML = `
+        <div class="table-responsive">
+          <table class="table table-editorial mb-0">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Total Stock</th>
+                <th>Size Breakdown (Click to Adjust)</th>
+                <th>Alert Status</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.map((p) => {
+                const s = getProductStockSummary(p);
+                const statusBadge = s.total === 0
+                  ? `<span class="badge text-bg-danger">Out of Stock</span>`
+                  : (s.lowSizes.length > 0 || s.total <= 3)
+                    ? `<span class="badge text-bg-warning">Low Stock</span>`
+                    : `<span class="badge text-bg-success">Healthy</span>`;
+                return `
+                  <tr>
+                    <td>
+                      <div class="fw-semibold">${escapeHtml(p.title)}</div>
+                      <div class="small text-secondary">${escapeHtml(p.color || "—")} · <code>${escapeHtml(p.styleCode || "—")}</code></div>
+                    </td>
+                    <td class="fw-bold ${s.total === 0 ? "text-danger" : ""}">${s.total}</td>
+                    <td>
+                      <div class="d-flex flex-wrap gap-1">
+                        ${s.entries.map(([sz, qty]) => {
+                          const cls = qty === 0 ? "size-pill-out" : qty <= 3 ? "size-pill-low" : "";
+                          return `
+                            <button type="button" class="size-pill size-pill-btn ${cls} js-open-stock-modal" data-id="${p.id}" data-size="${escapeHtml(sz)}">
+                              ${escapeHtml(sz)}: ${qty}
+                            </button>`;
+                        }).join("")}
+                      </div>
+                    </td>
+                    <td>${statusBadge}</td>
+                    <td class="text-end">
+                      <button type="button" class="btn btn-admin-dark btn-sm js-open-stock-modal" data-id="${p.id}">
+                        <i class="bi bi-sliders me-1"></i> Adjust
+                      </button>
+                    </td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      mount.querySelectorAll(".js-open-stock-modal").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          openStockAdjustModal(btn.getAttribute("data-id"), btn.getAttribute("data-size") || "");
+        });
+      });
+    }
+
+    function refreshInventoryLogsTable() {
+      const mount = document.getElementById("inventoryLogsMount");
+      if (!mount) return;
+      if (state.inventoryLogs.length === 0) {
+        mount.innerHTML = `<div class="p-4 text-center text-secondary small">No stock movements recorded yet.</div>`;
+        return;
+      }
+
+      mount.innerHTML = `
+        <div class="table-responsive">
+          <table class="table table-editorial mb-0">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Product</th>
+                <th>Size</th>
+                <th>Movement</th>
+                <th>Stock Change</th>
+                <th>Reason</th>
+                <th>Admin</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.inventoryLogs.map((log) => {
+                const badgeCls =
+                  log.type === "IN" || log.type === "RESTOCK" ? "text-bg-success" :
+                  log.type === "OUT" || log.type === "ORDER" ? "text-bg-danger" : "text-bg-dark";
+                const deltaStr = Number(log.delta) > 0 ? `+${log.delta}` : `${log.delta ?? 0}`;
+                return `
+                  <tr>
+                    <td class="small text-secondary text-nowrap">${escapeHtml(formatDateTime(log.createdAt))}</td>
+                    <td>
+                      <div class="fw-medium small">${escapeHtml(log.productTitle || log.productId)}</div>
+                      <div class="text-secondary" style="font-size:0.74rem;">${escapeHtml(log.color || "")}</div>
+                    </td>
+                    <td><span class="size-pill">${escapeHtml(log.size || "—")}</span></td>
+                    <td><span class="badge ${badgeCls}">${escapeHtml(log.type || "ADJUST")} (${escapeHtml(deltaStr)})</span></td>
+                    <td class="small fw-semibold">${log.previousQty ?? "—"} &rarr; ${log.newQty ?? "—"}</td>
+                    <td class="small">${escapeHtml(log.reason || "—")}</td>
+                    <td class="small text-secondary">${escapeHtml(log.adminEmail || "System")}</td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // Stock Adjustment Modal logic
+    function updateStockModalPreview() {
+      const productId = document.getElementById("adjProductId").value;
+      const product = state.products.find((p) => p.id === productId);
+      const size = document.getElementById("adjSizeSelect").value;
+      const type = document.getElementById("adjType").value;
+      const qty = parseInt(document.getElementById("adjQty").value, 10) || 0;
+      const current = product && product.sizes ? Math.max(0, Number(product.sizes[size]) || 0) : 0;
+
+      document.getElementById("adjCurrentStock").value = current;
+
+      let next = current;
+      if (type === "IN") next = current + Math.max(0, qty);
+      if (type === "OUT") next = current - Math.max(0, qty);
+      if (type === "ADJUST") next = qty;
+
+      const previewEl = document.getElementById("adjPreviewQty");
+      const submitBtn = document.getElementById("adjSubmitBtn");
+      if (next < 0) {
+        previewEl.textContent = `${next} (Invalid — cannot be negative)`;
+        previewEl.className = "text-danger fw-bold";
+        submitBtn.disabled = true;
+      } else {
+        previewEl.textContent = `${current} → ${next}`;
+        previewEl.className = "text-success fw-bold";
+        submitBtn.disabled = false;
+      }
+    }
+
+    function openStockAdjustModal(productId, preferredSize = "") {
+      const product = state.products.find((p) => p.id === productId);
+      if (!product) return;
+
+      const sizeKeys = Object.keys(product.sizes || {});
+      if (sizeKeys.length === 0) return showToast("This product has no sizes configured.", "warning");
+
+      document.getElementById("adjProductId").value = product.id;
+      document.getElementById("adjProductLabel").textContent = product.title;
+      document.getElementById("adjProductMeta").textContent = `${product.color || "—"} · ${product.category || "—"} · ${product.styleCode || "—"}`;
+
+      const sizeSel = document.getElementById("adjSizeSelect");
+      sizeSel.innerHTML = sizeKeys.map((sz) => `<option value="${escapeHtml(sz)}">${escapeHtml(sz)}</option>`).join("");
+      if (preferredSize && sizeKeys.includes(preferredSize)) sizeSel.value = preferredSize;
+
+      document.getElementById("adjType").value = "IN";
+      document.getElementById("adjQty").value = 1;
+      document.getElementById("adjReason").value = "";
+      document.getElementById("stockAdjustForm").classList.remove("was-validated");
+
+      updateStockModalPreview();
+      bootstrap.Modal.getOrCreateInstance(document.getElementById("stockAdjustModal")).show();
+    }
+
+    ["adjSizeSelect", "adjType", "adjQty"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", updateStockModalPreview);
+      document.getElementById(id).addEventListener("change", updateStockModalPreview);
+    });
+
+    document.getElementById("stockAdjustForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      if (!form.checkValidity()) {
+        form.classList.add("was-validated");
+        return;
+      }
+
+      const productId = document.getElementById("adjProductId").value;
+      const size = document.getElementById("adjSizeSelect").value;
+      const type = document.getElementById("adjType").value;
+      const qty = parseInt(document.getElementById("adjQty").value, 10);
+      const reason = document.getElementById("adjReason").value.trim();
+
+      if (Number.isNaN(qty) || qty < 0) return showToast("Enter a valid non-negative integer.", "warning");
+      if ((type === "IN" || type === "OUT") && qty === 0) return showToast("Quantity must be greater than zero for IN/OUT.", "warning");
+
+      const submitBtn = document.getElementById("adjSubmitBtn");
+      setButtonLoading(submitBtn, true);
+
+      try {
+        let logPayload = null;
+
+        // Atomic Firestore transaction to prevent race conditions and negative stock
+        await runTransaction(db, async (tx) => {
+          const prodRef = doc(db, "products", productId);
+          const prodSnap = await tx.get(prodRef);
+          if (!prodSnap.exists()) throw new Error("Product no longer exists.");
+
+          const data = prodSnap.data();
+          const sizes = { ...(data.sizes || {}) };
+          const prevQty = Math.max(0, Number(sizes[size]) || 0);
+
+          let newQty = prevQty;
+          if (type === "IN") newQty = prevQty + qty;
+          else if (type === "OUT") newQty = prevQty - qty;
+          else if (type === "ADJUST") newQty = qty;
+
+          if (newQty < 0) {
+            throw new Error(`Insufficient stock for size ${size}. Available: ${prevQty}.`);
+          }
+
+          sizes[size] = newQty;
+          tx.update(prodRef, { sizes, updatedAt: serverTimestamp() });
+
+          logPayload = {
+            productId,
+            productTitle: data.title || "",
+            color: data.color || "",
+            size,
+            type,
+            delta: newQty - prevQty,
+            previousQty: prevQty,
+            newQty,
+            reason,
+            adminUid: state.adminUser.uid,
+            adminEmail: state.adminUser.email || "",
+            createdAt: serverTimestamp()
+          };
+        });
+
+        // Write immutable inventory_logs record & admin activity log
+        if (logPayload) {
+          await addDoc(collection(db, "inventory_logs"), logPayload);
+          logAdminActivity("stock_adjusted", productId, {
+            size,
+            type,
+            previousQty: logPayload.previousQty,
+            newQty: logPayload.newQty,
+            reason
+          });
+        }
+
+        bootstrap.Modal.getInstance(document.getElementById("stockAdjustModal"))?.hide();
+        showToast(`Stock updated (${size}: ${logPayload.previousQty} → ${logPayload.newQty}).`, "success");
+      } catch (err) {
+        showToast(err.message || "Failed to update stock.", "danger");
+      } finally {
+        setButtonLoading(submitBtn, false);
+      }
+    });
+
+    /* =========================================================================
+       10. PHASE 4C — CATEGORIES & BRANDS MANAGEMENT
+    ========================================================================= */
+    function renderTaxonomyPage(type) {
+      const isCat = type === "categories";
+      const label = isCat ? "Category" : "Brand";
+      const imageLabel = isCat ? "Category Image URL" : "Brand Logo URL";
+      const container = document.getElementById("pageContainer");
+
+      container.innerHTML = `
+        <div class="row g-4">
+          <div class="col-lg-4">
+            <div class="admin-card p-3 p-md-4" id="taxFormCard">
+              <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                <h3 class="h5 mb-0" id="taxFormTitle">Add ${label}</h3>
+                <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="cancelTaxEditBtn">Cancel</button>
+              </div>
+              <form id="taxForm" novalidate>
+                <div class="mb-3">
+                  <label for="taxName" class="form-label small fw-semibold">${label} Name *</label>
+                  <input type="text" class="form-control form-control-sm" id="taxName" placeholder="${isCat ? "e.g. T-Shirts" : "e.g. Heritage Line"}" required />
+                </div>
+                <div class="mb-3">
+                  <label for="taxImageUrl" class="form-label small fw-semibold">${imageLabel}</label>
+                  <input type="url" class="form-control form-control-sm" id="taxImageUrl" placeholder="https://example.com/image.jpg" />
+                </div>
+                <div class="mb-3">
+                  <label for="taxDescription" class="form-label small fw-semibold">Description</label>
+                  <textarea class="form-control form-control-sm" id="taxDescription" rows="2" placeholder="Short editorial description"></textarea>
+                </div>
+                <div class="row g-2 mb-3">
+                  <div class="col-6">
+                    <label for="taxOrder" class="form-label small fw-semibold">Display Order</label>
+                    <input type="number" class="form-control form-control-sm" id="taxOrder" value="1" min="0" />
+                  </div>
+                  <div class="col-6 d-flex align-items-end">
+                    <div class="form-check form-switch mb-1">
+                      <input class="form-check-input" type="checkbox" id="taxIsActive" checked />
+                      <label class="form-check-label small" for="taxIsActive">Active</label>
+                    </div>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-admin-dark btn-sm w-100" id="saveTaxBtn">
+                  <span class="btn-label">Save ${label}</span>
+                  <span class="spinner-border spinner-border-sm ms-2 d-none" role="status"></span>
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-lg-8">
+            <div class="admin-card overflow-hidden">
+              <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+                <h3 class="h6 mb-0 fw-semibold">${isCat ? "Store Categories" : "Store Brands"}</h3>
+                <span class="small text-secondary" id="taxCountLabel"></span>
+              </div>
+              <div id="taxTableMount"></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const uiState = isCat ? state.categoryUi : state.brandUi;
+      uiState.editingId = null;
+
+      function resetTaxForm() {
+        uiState.editingId = null;
+        const f = document.getElementById("taxForm");
+        f.reset();
+        f.classList.remove("was-validated");
+        document.getElementById("taxIsActive").checked = true;
+        const list = isCat ? state.categories : state.brands;
+        document.getElementById("taxOrder").value = list.length + 1;
+        document.getElementById("taxFormCard").classList.remove("admin-card-editing");
+        document.getElementById("taxFormTitle").textContent = `Add ${label}`;
+        document.getElementById("cancelTaxEditBtn").classList.add("d-none");
+        document.querySelector("#saveTaxBtn .btn-label").textContent = `Save ${label}`;
+      }
+
+      document.getElementById("cancelTaxEditBtn").addEventListener("click", resetTaxForm);
+
+      document.getElementById("taxForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const f = e.target;
+        if (!f.checkValidity()) {
+          f.classList.add("was-validated");
+          return;
+        }
+        const name = document.getElementById("taxName").value.trim();
+        const imgVal = document.getElementById("taxImageUrl").value.trim();
+        if (imgVal && !isValidHttpsUrl(imgVal)) {
+          return showToast("Enter a valid HTTP/HTTPS URL or leave blank.", "warning");
+        }
+
+        const payload = {
+          name,
+          description: document.getElementById("taxDescription").value.trim(),
+          displayOrder: parseInt(document.getElementById("taxOrder").value, 10) || 0,
+          isActive: document.getElementById("taxIsActive").checked,
+          updatedAt: serverTimestamp()
+        };
+        if (isCat) payload.imageUrl = imgVal;
+        else payload.logoUrl = imgVal;
+
+        const btn = document.getElementById("saveTaxBtn");
+        setButtonLoading(btn, true);
+        try {
+          if (uiState.editingId) {
+            await updateDoc(doc(db, type, uiState.editingId), payload);
+            logAdminActivity(`${type}_updated`, uiState.editingId, { name });
+            showToast(`Updated ${label.toLowerCase()} "${name}".`, "success");
+          } else {
+            const ref = await addDoc(collection(db, type), { ...payload, createdAt: serverTimestamp() });
+            logAdminActivity(`${type}_created`, ref.id, { name });
+            showToast(`Added ${label.toLowerCase()} "${name}".`, "success");
+          }
+          resetTaxForm();
+        } catch (err) {
+          showToast(`Failed to save ${label.toLowerCase()}: ${err.message}`, "danger");
+        } finally {
+          setButtonLoading(btn, false);
+        }
+      });
+
+      resetTaxForm();
+      if (isCat) refreshCategoriesTable();
+      else refreshBrandsTable();
+    }
+
+    function refreshTaxonomyTable(type) {
+      const isCat = type === "categories";
+      const label = isCat ? "Category" : "Brand";
+      const list = isCat ? state.categories : state.brands;
+      const mount = document.getElementById("taxTableMount");
+      const countEl = document.getElementById("taxCountLabel");
+      if (!mount) return;
+      if (countEl) countEl.textContent = `${list.length} ${type}`;
+
+      if (list.length === 0) {
+        mount.innerHTML = `<div class="p-4 text-center text-secondary small">No ${type} created yet. Add your first ${label.toLowerCase()} on the left.</div>`;
+        return;
+      }
+
+      mount.innerHTML = `
+        <div class="table-responsive">
+          <table class="table table-editorial mb-0">
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>${label}</th>
+                <th>Products</th>
+                <th>Status</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map((item, idx) => {
+                const img = isCat ? item.imageUrl : item.logoUrl;
+                const linkedCount = state.products.filter((p) =>
+                  ((isCat ? p.category : p.brand) || "").toLowerCase() === (item.name || "").toLowerCase()
+                ).length;
+                return `
+                  <tr>
+                    <td class="text-nowrap">
+                      <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary js-tax-move" data-id="${item.id}" data-dir="-1" ${idx === 0 ? "disabled" : ""} title="Move up"><i class="bi bi-arrow-up"></i></button>
+                        <button type="button" class="btn btn-outline-secondary js-tax-move" data-id="${item.id}" data-dir="1" ${idx === list.length - 1 ? "disabled" : ""} title="Move down"><i class="bi bi-arrow-down"></i></button>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="d-flex align-items-center gap-2">
+                        ${img
+                          ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(item.name)}" class="rounded border" style="width:40px;height:40px;object-fit:cover;" />`
+                          : `<div class="rounded border bg-light d-flex align-items-center justify-content-center text-muted" style="width:40px;height:40px;"><i class="bi ${isCat ? "bi-tag" : "bi-award"}"></i></div>`}
+                        <div>
+                          <div class="fw-semibold">${escapeHtml(item.name)}</div>
+                          <div class="small text-secondary text-truncate" style="max-width:220px;">${escapeHtml(item.description || "—")}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="badge text-bg-light border">${linkedCount}</span></td>
+                    <td><span class="badge ${item.isActive ? "text-bg-success" : "text-bg-secondary"}">${item.isActive ? "Active" : "Inactive"}</span></td>
+                    <td class="text-end text-nowrap">
+                      <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-dark js-tax-edit" data-id="${item.id}" title="Edit"><i class="bi bi-pencil"></i></button>
+                        <button type="button" class="btn btn-outline-secondary js-tax-toggle" data-id="${item.id}" title="${item.isActive ? "Deactivate" : "Activate"}">
+                          <i class="bi ${item.isActive ? "bi-pause-circle" : "bi-play-circle"}"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-danger js-tax-delete" data-id="${item.id}" title="Delete"><i class="bi bi-trash"></i></button>
+                      </div>
+                    </td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      const uiState = isCat ? state.categoryUi : state.brandUi;
+
+      mount.querySelectorAll(".js-tax-edit").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = list.find((x) => x.id === btn.getAttribute("data-id"));
+          if (!item) return;
+          uiState.editingId = item.id;
+          document.getElementById("taxName").value = item.name || "";
+          document.getElementById("taxImageUrl").value = (isCat ? item.imageUrl : item.logoUrl) || "";
+          document.getElementById("taxDescription").value = item.description || "";
+          document.getElementById("taxOrder").value = item.displayOrder ?? 0;
+          document.getElementById("taxIsActive").checked = item.isActive !== false;
+          document.getElementById("taxFormCard").classList.add("admin-card-editing");
+          document.getElementById("taxFormTitle").textContent = `Edit ${label}`;
+          document.getElementById("cancelTaxEditBtn").classList.remove("d-none");
+          document.querySelector("#saveTaxBtn .btn-label").textContent = `Update ${label}`;
+        });
+      });
+
+      mount.querySelectorAll(".js-tax-toggle").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const item = list.find((x) => x.id === btn.getAttribute("data-id"));
+          if (!item) return;
+          try {
+            await updateDoc(doc(db, type, item.id), { isActive: !item.isActive, updatedAt: serverTimestamp() });
+            showToast(`${label} "${item.name}" ${!item.isActive ? "activated" : "deactivated"}.`, "dark");
+          } catch (err) {
+            showToast(`Toggle failed: ${err.message}`, "danger");
+          }
+        });
+      });
+
+      mount.querySelectorAll(".js-tax-move").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-id");
+          const dir = Number(btn.getAttribute("data-dir"));
+          const idx = list.findIndex((x) => x.id === id);
+          const targetIdx = idx + dir;
+          if (idx < 0 || targetIdx < 0 || targetIdx >= list.length) return;
+          const a = list[idx];
+          const b = list[targetIdx];
+          try {
+            await Promise.all([
+              updateDoc(doc(db, type, a.id), { displayOrder: targetIdx + 1, updatedAt: serverTimestamp() }),
+              updateDoc(doc(db, type, b.id), { displayOrder: idx + 1, updatedAt: serverTimestamp() })
+            ]);
+          } catch (err) {
+            showToast(`Reorder failed: ${err.message}`, "danger");
+          }
+        });
+      });
+
+      mount.querySelectorAll(".js-tax-delete").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = list.find((x) => x.id === btn.getAttribute("data-id"));
+          if (!item) return;
+
+          // Referential integrity guard: block deletion if products still reference this item
+          const linkedCount = state.products.filter((p) =>
+            ((isCat ? p.category : p.brand) || "").toLowerCase() === (item.name || "").toLowerCase()
+          ).length;
+
+          if (linkedCount > 0) {
+            showToast(
+              `Cannot delete "${item.name}" because ${linkedCount} product(s) still use it. Reassign those products first.`,
+              "warning"
+            );
+            return;
+          }
+
+          showConfirmModal({
+            title: `Delete ${label}`,
+            body: `Delete "${item.name}" permanently?`,
+            confirmText: "Delete",
+            confirmClass: "btn-danger",
+            onConfirm: async () => {
+              try {
+                await deleteDoc(doc(db, type, item.id));
+                logAdminActivity(`${type}_deleted`, item.id, { name: item.name });
+                showToast(`Deleted "${item.name}".`, "success");
+              } catch (err) {
+                showToast(`Delete failed: ${err.message}`, "danger");
+              }
+            }
+          });
+        });
+      });
+    }
+
+    function refreshCategoriesTable() { refreshTaxonomyTable("categories"); }
+    function refreshBrandsTable() { refreshTaxonomyTable("brands"); }
+
+    /* =========================================================================
+       11. ROUTE DISPATCHER
     ========================================================================= */
     function renderActiveRoute() {
       const allItems = NAV_GROUPS.flatMap((g) => g.items);
       const current = allItems.find((i) => i.id === state.activeRoute) || allItems[0];
       document.getElementById("topbarPageTitle").textContent = current.title;
 
-      if (state.activeRoute === "dashboard") {
-        renderDashboard();
-        return;
-      }
+      if (state.activeRoute !== "dashboard") destroyDashboardCharts();
 
-      destroyDashboardCharts();
+      if (state.activeRoute === "dashboard") return renderDashboard();
+      if (state.activeRoute === "products") return renderProductsPage();
+      if (state.activeRoute === "inventory") return renderInventoryPage();
+      if (state.activeRoute === "categories") return renderTaxonomyPage("categories");
+      if (state.activeRoute === "brands") return renderTaxonomyPage("brands");
+
       const container = document.getElementById("pageContainer");
       container.innerHTML = `
         <div class="admin-card p-4 p-md-5 text-center mx-auto" style="max-width: 560px;">
@@ -1909,7 +3325,6 @@
           <h3 class="h4 mb-2">${escapeHtml(current.title)}</h3>
           <p class="text-secondary small mb-4">
             This module is wired into the Admin Studio shell and scheduled for <strong>Phase ${current.phase}</strong>.
-            Your live Firestore listeners and role protection are already active.
           </p>
           <button type="button" class="btn btn-admin-dark btn-sm" id="returnDashboardBtn">
             <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
@@ -1920,7 +3335,7 @@
     }
 
     /* =========================================================================
-       10. APPLICATION BOOTSTRAP
+       12. APPLICATION BOOTSTRAP
     ========================================================================= */
     if (!isFirebaseConfigured) {
       document.getElementById("firebaseConfigWarning").classList.remove("d-none");
@@ -1934,7 +3349,6 @@
           return;
         }
 
-        // Strict Admin Role Verification against Firestore
         try {
           const userSnap = await getDoc(doc(db, "users", user.uid));
           if (!userSnap.exists() || userSnap.data().role !== "admin") {
