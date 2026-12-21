@@ -1,0 +1,250 @@
+/* shared/styles/tokens.css
+ * Editorial Men's Fashion Design System — Shared by Storefront & Admin Studio
+ */
+
+:root {
+  /* Core Palette */
+  --bg-main: #F8F6F1;
+  --bg-card: #FFFFFF;
+  --bg-sidebar: #181715;
+  --bg-sidebar-hover: #262421;
+  --bg-subtle: #F1EDE4;
+
+  /* Accents */
+  --accent-gold: #E5A910;
+  --accent-gold-hover: #CC960C;
+  --accent-gold-soft: rgba(229, 169, 16, 0.14);
+  --accent-crimson: #E3312F;
+  --accent-crimson-hover: #C62523;
+  --accent-crimson-soft: rgba(227, 49, 47, 0.12);
+
+  /* Typography Colors */
+  --text-primary: #1C1B19;
+  --text-secondary: #6E6A63;
+  --text-muted: #938E85;
+  --text-inverse: #FAF8F4;
+
+  /* Borders & Shadows */
+  --border-color: #E6E1D6;
+  --border-strong: #D2CBBF;
+  --shadow-sm: 0 2px 8px rgba(24, 23, 21, 0.05);
+  --shadow-md: 0 8px 24px rgba(24, 23, 21, 0.08);
+  --shadow-lg: 0 16px 40px rgba(24, 23, 21, 0.14);
+
+  /* Radii & Spacing */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --transition-fast: 0.18s ease;
+  --transition-smooth: 0.28s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+
+  /* Font Families */
+  --font-heading: "Playfair Display", Georgia, serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Base Resets */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, .font-editorial {
+  font-family: var(--font-heading);
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+/* Editorial Buttons */
+.btn-brand-dark {
+  background-color: var(--bg-sidebar);
+  color: var(--text-inverse);
+  border: 1px solid var(--bg-sidebar);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  transition: all var(--transition-fast);
+}
+
+.btn-brand-dark:hover,
+.btn-brand-dark:focus {
+  background-color: #2E2C28;
+  color: var(--text-inverse);
+  border-color: #2E2C28;
+}
+
+.btn-brand-gold {
+  background-color: var(--accent-gold);
+  color: #181715;
+  border: 1px solid var(--accent-gold);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: all var(--transition-fast);
+}
+
+.btn-brand-gold:hover,
+.btn-brand-gold:focus {
+  background-color: var(--accent-gold-hover);
+  color: #181715;
+  border-color: var(--accent-gold-hover);
+}
+
+.btn-brand-crimson {
+  background-color: var(--accent-crimson);
+  color: #FFFFFF;
+  border: 1px solid var(--accent-crimson);
+  font-weight: 500;
+  transition: all var(--transition-fast);
+}
+
+.btn-brand-crimson:hover,
+.btn-brand-crimson:focus {
+  background-color: var(--accent-crimson-hover);
+  color: #FFFFFF;
+  border-color: var(--accent-crimson-hover);
+}
+
+.btn-brand-outline {
+  background-color: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  font-weight: 500;
+  transition: all var(--transition-fast);
+}
+
+.btn-brand-outline:hover {
+  border-color: var(--bg-sidebar);
+  background-color: var(--bg-sidebar);
+  color: var(--text-inverse);
+}
+
+/* Editorial Cards */
+.editorial-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 4:5 Fashion Product Aspect Ratio */
+.ratio-fashion {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background-color: var(--bg-subtle);
+}
+
+.ratio-fashion img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Skeleton Loaders */
+.skeleton {
+  background: linear-gradient(90deg, #ECE7DC 25%, #F6F3EC 50%, #ECE7DC 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s infinite linear;
+  border-radius: var(--radius-sm);
+}
+
+@keyframes skeletonShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Accessible Focus Rings */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+/* Toast Notification Stack */
+.toast-stack {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  z-index: 1090;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 360px;
+  width: calc(100vw - 2.5rem);
+}
+
+.app-toast {
+  background-color: var(--bg-sidebar);
+  color: var(--text-inverse);
+  border-left: 4px solid var(--accent-gold);
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1rem;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  animation: toastSlideIn 0.22s ease-out;
+}
+
+.app-toast.toast-success { border-left-color: #2E9E5B; }
+.app-toast.toast-error { border-left-color: var(--accent-crimson); }
+.app-toast.toast-warning { border-left-color: var(--accent-gold); }
+
+@keyframes toastSlideIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Status Badges */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.status-pending { background: rgba(229, 169, 16, 0.18); color: #8A6200; }
+.status-confirmed { background: rgba(13, 110, 253, 0.14); color: #0B5ED7; }
+.status-shipped { background: rgba(111, 66, 193, 0.14); color: #59359A; }
+.status-delivered { background: rgba(25, 135, 84, 0.15); color: #146C43; }
+.status-cancelled { background: rgba(227, 49, 47, 0.14); color: #B81D1B; }
+
+/* Print Styles for Invoices & Reports */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+}
