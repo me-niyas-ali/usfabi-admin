@@ -1,0 +1,201 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------
+    // Helper Functions
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Validates that a standard size key (if present) never goes negative or increases during checkout
+    function validSizeDecrease(key) {
+      return !(key in request.resource.data.sizes)
+        || (
+          request.resource.data.sizes[key] is int
+          && request.resource.data.sizes[key] >= 0
+          && request.resource.data.sizes[key] <= resource.data.sizes[key]
+        );
+    }
+
+    function isValidCheckoutStockDeduction() {
+      return resource.data.isActive == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sizes', 'updatedAt'])
+        && request.resource.data.sizes is map
+        && request.resource.data.sizes.keys().hasAll(resource.data.sizes.keys())
+        && resource.data.sizes.keys().hasAll(request.resource.data.sizes.keys())
+        && validSizeDecrease('XS')
+        && validSizeDecrease('S')
+        && validSizeDecrease('M')
+        && validSizeDecrease('L')
+        && validSizeDecrease('XL')
+        && validSizeDecrease('XXL')
+        && validSizeDecrease('XXXL')
+        && validSizeDecrease('28')
+        && validSizeDecrease('30')
+        && validSizeDecrease('32')
+        && validSizeDecrease('34')
+        && validSizeDecrease('36')
+        && validSizeDecrease('38')
+        && validSizeDecrease('40')
+        && validSizeDecrease('42')
+        && validSizeDecrease('Free Size');
+    }
+
+    function isValidOrderCreate(orderId) {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'orderId', 'customerId', 'customerName', 'phone', 'address',
+          'items', 'subtotal', 'discountAmount', 'shippingFee', 'total',
+          'paymentMethod', 'status', 'whatsappConfirmed', 'restocked',
+          'paymentVerified', 'createdAt', 'updatedAt'
+        ])
+        && data.orderId == orderId
+        && (data.customerId == 'GUEST' || (isSignedIn() && data.customerId == request.auth.uid))
+        && data.customerName is string && data.customerName.size() >= 2
+        && data.phone is string && data.phone.size() >= 10
+        && data.address is map
+        && data.items is list && data.items.size() > 0 && data.items.size() <= 50
+        && data.paymentMethod in ['COD', 'UPI']
+        && data.subtotal is number && data.subtotal > 0
+        && data.discountAmount is number && data.discountAmount >= 0
+        && data.shippingFee is number && data.shippingFee >= 0
+        && data.total is number && data.total > 0
+        && data.status == 'Pending'
+        && data.restocked == false
+        && data.whatsappConfirmed == false
+        && data.paymentVerified == false;
+    }
+
+    function isValidCouponIncrement() {
+      return resource.data.isActive == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount', 'updatedAt'])
+        && request.resource.data.usedCount is int
+        && request.resource.data.usedCount == resource.data.usedCount + 1
+        && (resource.data.usageLimit == 0 || request.resource.data.usedCount <= resource.data.usageLimit);
+    }
+
+    // ---------------------------------------------------------
+    // Collections
+    // ---------------------------------------------------------
+
+    // PRODUCTS (Each color is a separate document; size-only variations)
+    match /products/{productId} {
+      allow read: if resource.data.isActive == true || isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || isValidCheckoutStockDeduction();
+    }
+
+    // ORDERS
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if isValidOrderCreate(orderId);
+      allow update, delete: if isAdmin();
+    }
+
+    // USERS (Customers cannot escalate their own role)
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.role == 'customer';
+      allow update: if isAdmin()
+        || (
+          isOwner(uid)
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'phone', 'wishlist', 'address', 'updatedAt'
+          ])
+        );
+      allow delete: if isAdmin();
+    }
+
+    // COUPONS (Exact-code get allowed publicly; listing restricted to admin)
+    match /coupons/{code} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || isValidCouponIncrement();
+    }
+
+    // SETTINGS (settings/store & settings/homepage)
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // CATEGORIES & BRANDS
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /brands/{brandId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // REVIEWS (Only approved reviews are public)
+    match /reviews/{reviewId} {
+      allow read: if resource.data.status == 'approved'
+        || isAdmin()
+        || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5;
+      allow update, delete: if isAdmin();
+    }
+
+    // RETURNS & REFUNDS
+    match /returns/{returnId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'Requested';
+      allow update, delete: if isAdmin();
+    }
+
+    // INVENTORY LOGS
+    match /inventory_logs/{logId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isAdmin()
+        || (
+          request.resource.data.type == 'ORDER_DEDUCTION'
+          && request.resource.data.delta is int
+          && request.resource.data.delta < 0
+          && request.resource.data.newStock is int
+          && request.resource.data.newStock >= 0
+        );
+    }
+
+    // NOTIFICATIONS
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if isAdmin()
+        || (
+          request.resource.data.type in ['back_in_stock', 'price_drop']
+          && request.resource.data.status == 'subscribed'
+        );
+      allow update, delete: if isAdmin();
+    }
+
+    // ACTIVITY LOGS (Immutable audit trail; admin create/read only)
+    match /activity_logs/{logId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+  }
+}
