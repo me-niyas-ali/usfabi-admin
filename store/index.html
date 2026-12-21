@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shop Editorial Menswear</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="../shared/styles/tokens.css?v=8" rel="stylesheet" />
+  <link href="./styles/store.css?v=8" rel="stylesheet" />
+</head>
+<body class="store-body">
+  <div id="root">
+    <div class="d-flex flex-column align-items-center justify-content-center min-vh-100 p-4">
+      <div class="spinner-border text-dark mb-3" role="status"></div>
+      <div class="small text-secondary">Loading storefront...</div>
+    </div>
+  </div>
+
+  <!-- Boot Error Catcher -->
+  <script>
+    (function () {
+      function showBootError(title, detail) {
+        var root = document.getElementById("root");
+        if (!root) return;
+        root.innerHTML =
+          '<div class="container py-5" style="max-width:600px;">' +
+            '<div class="editorial-card p-4 border-danger">' +
+              '<h5 class="text-danger mb-2">' + title + '</h5>' +
+              '<pre class="bg-light p-3 rounded small mb-3" style="white-space:pre-wrap;">' + detail + '</pre>' +
+              '<button class="btn btn-brand-dark btn-sm" onclick="window.location.reload()">Reload</button>' +
+            '</div>' +
+          '</div>';
+      }
+      window.addEventListener("error", function (e) {
+        if (!window.__STORE_HOME_MOUNTED__) showBootError("Storefront Load Error", e.message || "Script error");
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        if (!window.__STORE_HOME_MOUNTED__) showBootError("Module Load Error", String(e.reason?.message || e.reason));
+      });
+    })();
+  </script>
+
+  <script type="module" src="../shared/bootstrap.js?v=8"></script>
+  <script type="module">
+    import * as storefrontService from "../shared/services/storefrontService.js?v=8";
+    function attachStorefront() {
+      if (window.AppCore && window.AppCore.services && !window.AppCore.services.storefront) {
+        window.AppCore.services.storefront = storefrontService;
+      }
+      window.__STOREFRONT_SERVICE_FALLBACK__ = storefrontService;
+    }
+    attachStorefront();
+    window.addEventListener("appcore:ready", attachStorefront);
+  </script>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+  <script type="text/babel" src="./components/SizeSelector.jsx?v=8"></script>
+  <script type="text/babel" src="./components/ProductCard.jsx?v=8"></script>
+  <script type="text/babel" src="./components/StoreLayout.jsx?v=8"></script>
+
+  <script type="text/babel">
+    const { useState, useMemo } = React;
+
+    function HomepageContent() {
+      const {
+        core,
+        storeSettings,
+        homepageContent,
+        categories,
+        activeProducts,
+        productsLoading
+      } = window.StoreComponents.useStore();
+      const { ProductCard, StoreSkeletonGrid, StoreEmptyState } = window.StoreComponents;
+      const { formatCurrency, getTotalStock, sanitizeUrl, toDate } = core.utils;
+
+      const currencySymbol = storeSettings?.currencySymbol || "₹";
+      const hero = homepageContent?.hero || {};
+      const promo = homepageContent?.promoBanner || {};
+
+      // Catalogue filter controls on homepage
+      const [search, setSearch] = useState("");
+      const [selectedCategory, setSelectedCategory] = useState("ALL");
+      const [sortBy, setSortBy] = useState("newest");
+
+      // Shop by Category cards with live product counts
+      const categoryCards = useMemo(() => {
+        const countMap = {};
+        activeProducts.forEach((p) => {
+          if (p.category) countMap[p.category] = (countMap[p.category] || 0) + 1;
+        });
+
+        const catLookup = new Map(categories.map((c) => [c.name, c]));
+        const featuredOrder =
+          Array.isArray(homepageContent?.featuredCategories) && homepageContent.featuredCategories.length > 0
+            ? homepageContent.featuredCategories
+            : categories.map((c) => c.name);
+
+        const names = featuredOrder.length > 0 ? featuredOrder : ["T-Shirts", "Shirts", "Pants", "Jeans", "Socks"];
+
+        return names.map((name) => {
+          const catDoc = catLookup.get(name);
+          const firstProdImg = activeProducts.find((p) => p.category === name && p.imageUrls?.[0])?.imageUrls?.[0];
+          return {
+            name,
+            imageUrl: sanitizeUrl(catDoc?.imageUrl || firstProdImg || ""),
+            count: countMap[name] || 0
+          };
+        });
+      }, [categories, homepageContent, activeProducts, sanitizeUrl]);
+
+      // Trending Now: up to 4 active, featured, AND in-stock products (hide section if 0 qualify)
+      const trendingProducts = useMemo(() => {
+        if (homepageContent?.showTrendingNow === false) return [];
+        return activeProducts
+          .filter((p) => p.isActive && p.isFeatured && getTotalStock(p.sizes) > 0)
+          .slice(0, 4);
+      }, [activeProducts, homepageContent, getTotalStock]);
+
+      // Filterable Live Catalogue
+      const catalogueCategories = useMemo(() => {
+        const set = new Set(activeProducts.map((p) => p.category).filter(Boolean));
+        return ["ALL", ...Array.from(set)];
+      }, [activeProducts]);
+
+      const filteredCatalogue = useMemo(() => {
+        const term = search.trim().toLowerCase();
+        const list = activeProducts.filter((p) => {
+          if (selectedCategory !== "ALL" && p.category !== selectedCategory) return false;
+          if (term) {
+            const hay = `${p.title || ""} ${p.color || ""} ${p.category || ""} ${p.styleCode || ""} ${p.brand || ""}`.toLowerCase();
+            if (!hay.includes(term)) return false;
+          }
+          return true;
+        });
+
+        return [...list].sort((a, b) => {
+          if (sortBy === "price_asc") return (Number(a.price) || 0) - (Number(b.price) || 0);
+          if (sortBy === "price_desc") return (Number(b.price) || 0) - (Number(a.price) || 0);
+          return (toDate(b.createdAt)?.getTime() || 0) - (toDate(a.createdAt)?.getTime() || 0);
+        });
+      }, [activeProducts, search, selectedCategory, sortBy, toDate]);
+
+      const freeThreshold = Number(storeSettings?.freeShippingThreshold) || 0;
+      const heroImg = sanitizeUrl(hero.imageUrl || "");
+      const promoImg = sanitizeUrl(promo.imageUrl || "");
+
+      return (
+        <div>
+          {/* 1. Hero Editorial Banner */}
+          <section className="store-hero">
+            {heroImg && <img src={heroImg} alt={hero.headline || "Editorial Hero"} className="store-hero-bg" />}
+            <div className="store-hero-overlay" />
+            <div className="container">
+              <div className="store-hero-inner">
+                {hero.eyebrow && (
+                  <div className="section-eyebrow mb-2" style={{ color: "var(--accent-gold)" }}>
+                    {hero.eyebrow}
+                  </div>
+                )}
+                <h1 className="display-4 fw-semibold text-white mb-3">
+                  {hero.headline || "Refined Essentials for the Modern Wardrobe"}
+                </h1>
+                {hero.subheadline && (
+                  <p className="lead fs-6 mb-4" style={{ color: "rgba(255,255,255,0.82)" }}>
+                    {hero.subheadline}
+                  </p>
+                )}
+                <div className="d-flex flex-wrap gap-2">
+                  <a href={hero.primaryCtaLink || "./shop.html"} className="btn btn-brand-gold px-4 py-2">
+                    {hero.primaryCtaText || "Shop Collection"} <i className="bi bi-arrow-right ms-1" />
+                  </a>
+                  {hero.secondaryCtaText && (
+                    <a href={hero.secondaryCtaLink || "#trending-section"} className="btn btn-outline-light px-4 py-2">
+                      {hero.secondaryCtaText}
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 2. Trust Strip */}
+          <section className="trust-strip py-3">
+            <div className="container">
+              <div className="row g-3 text-center text-md-start small">
+                <div className="col-6 col-md-3 d-flex align-items-center justify-content-center justify-content-md-start gap-2">
+                  <i className="bi bi-truck fs-5 text-warning" />
+                  <div>
+                    <div className="fw-semibold">
+                      {freeThreshold > 0
+                        ? `Free Shipping ${formatCurrency(freeThreshold, currencySymbol)}+`
+                        : "Fast Nationwide Delivery"}
+                    </div>
+                    <div className="text-secondary" style={{ fontSize: "0.73rem" }}>Tracked doorstep dispatch</div>
+                  </div>
+                </div>
+                <div className="col-6 col-md-3 d-flex align-items-center justify-content-center justify-content-md-start gap-2">
+                  <i className="bi bi-cash-coin fs-5 text-warning" />
+                  <div>
+                    <div className="fw-semibold">
+                      {storeSettings?.codEnabled !== false ? "Cash on Delivery" : "Verified Checkout"}
+                    </div>
+                    <div className="text-secondary" style={{ fontSize: "0.73rem" }}>Pay comfortably at doorstep</div>
+                  </div>
+                </div>
+                <div className="col-6 col-md-3 d-flex align-items-center justify-content-center justify-content-md-start gap-2">
+                  <i className="bi bi-phone fs-5 text-warning" />
+                  <div>
+                    <div className="fw-semibold">Manual UPI & WhatsApp</div>
+                    <div className="text-secondary" style={{ fontSize: "0.73rem" }}>Direct order confirmation</div>
+                  </div>
+                </div>
+                <div className="col-6 col-md-3 d-flex align-items-center justify-content-center justify-content-md-start gap-2">
+                  <i className="bi bi-patch-check fs-5 text-warning" />
+                  <div>
+                    <div className="fw-semibold">Tailored Quality</div>
+                    <div className="text-secondary" style={{ fontSize: "0.73rem" }}>Curated fabrics & modern fits</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. Shop by Category */}
+          <section className="container py-5">
+            <div className="d-flex justify-content-between align-items-end mb-4">
+              <div>
+                <div className="section-eyebrow">Curated Wardrobe</div>
+                <h2 className="h2 mb-0">Shop by Category</h2>
+              </div>
+              <a href="./shop.html" className="btn btn-brand-outline btn-sm">
+                View All <i className="bi bi-arrow-right ms-1" />
+              </a>
+            </div>
+
+            <div className="row g-3 row-cols-2 row-cols-md-3 row-cols-lg-5">
+              {categoryCards.map((cat) => (
+                <div key={cat.name} className="col">
+                  <a
+                    href={`./shop.html?category=${encodeURIComponent(cat.name)}`}
+                    className="category-editorial-card"
+                  >
+                    {cat.imageUrl ? (
+                      <img src={cat.imageUrl} alt={cat.name} loading="lazy" />
+                    ) : (
+                      <div className="w-100 h-100 d-flex align-items-center justify-content-center text-secondary">
+                        <i className="bi bi-bag fs-1 opacity-50" />
+                      </div>
+                    )}
+                    <div className="category-editorial-overlay">
+                      <h3 className="h5 mb-0 text-white">{cat.name}</h3>
+                      <span className="small" style={{ color: "var(--accent-gold)" }}>
+                        {cat.count} {cat.count === 1 ? "style" : "styles"}
+                      </span>
+                    </div>
+                  </a>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 4. Trending Now (Hidden automatically when 0 qualifying products exist) */}
+          {trendingProducts.length > 0 && (
+            <section id="trending-section" className="py-5" style={{ background: "#FFFFFF", borderTop: "1px solid var(--border-color)", borderBottom: "1px solid var(--border-color)" }}>
+              <div className="container">
+                <div className="d-flex justify-content-between align-items-end mb-4">
+                  <div>
+                    <div className="section-eyebrow">Most Coveted</div>
+                    <h2 className="h2 mb-0">{homepageContent?.trendingTitle || "Trending Now"}</h2>
+                  </div>
+                  <a href="./shop.html" className="btn btn-brand-outline btn-sm">
+                    Explore More
+                  </a>
+                </div>
+                <div className="row g-3 g-md-4">
+                  {trendingProducts.map((prod) => (
+                    <div key={prod.id} className="col-6 col-md-4 col-lg-3">
+                      <ProductCard product={prod} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* 5. Live Product Catalogue */}
+          <section id="catalogue-section" className="container py-5">
+            <div className="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+              <div>
+                <div className="section-eyebrow">Latest Drops</div>
+                <h2 className="h2 mb-0">
+                  {homepageContent?.showNewArrivals !== false
+                    ? (homepageContent?.newArrivalsTitle || "The Collection")
+                    : "The Collection"}
+                </h2>
+              </div>
+
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <div className="input-group input-group-sm" style={{ width: 220 }}>
+                  <span className="input-group-text bg-white">
+                    <i className="bi bi-search text-secondary" />
+                  </span>
+                  <input
+                    type="search"
+                    className="form-control"
+                    placeholder="Filter collection..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+                <select
+                  className="form-select form-select-sm"
+                  style={{ width: "auto" }}
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  aria-label="Sort products"
+                >
+                  <option value="newest">Newest First</option>
+                  <option value="price_asc">Price: Low to High</option>
+                  <option value="price_desc">Price: High to Low</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Category Filter Pills */}
+            <div className="d-flex flex-wrap gap-2 mb-4">
+              {catalogueCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={`category-pill-link ${selectedCategory === cat ? "active" : ""}`}
+                  onClick={() => setSelectedCategory(cat)}
+                >
+                  {cat === "ALL" ? "All Styles" : cat}
+                </button>
+              ))}
+              {(search || selectedCategory !== "ALL") && (
+                <button
+                  type="button"
+                  className="btn btn-link btn-sm text-secondary text-decoration-none"
+                  onClick={() => {
+                    setSearch("");
+                    setSelectedCategory("ALL");
+                  }}
+                >
+                  Clear Filters
+                </button>
+              )}
+            </div>
+
+            {productsLoading ? (
+              <StoreSkeletonGrid count={8} />
+            ) : filteredCatalogue.length === 0 ? (
+              <StoreEmptyState
+                icon="bi-bag"
+                title="No styles match your selection"
+                description="Try clearing your search or choosing another category."
+                action={
+                  <button
+                    type="button"
+                    className="btn btn-brand-dark btn-sm"
+                    onClick={() => {
+                      setSearch("");
+                      setSelectedCategory("ALL");
+                    }}
+                  >
+                    Reset Filters
+                  </button>
+                }
+              />
+            ) : (
+              <>
+                <div className="row g-3 g-md-4">
+                  {filteredCatalogue.slice(0, 12).map((prod) => (
+                    <div key={prod.id} className="col-6 col-md-4 col-lg-3">
+                      <ProductCard product={prod} />
+                    </div>
+                  ))}
+                </div>
+                {filteredCatalogue.length > 12 && (
+                  <div className="text-center mt-4">
+                    <a href="./shop.html" className="btn btn-brand-outline px-4">
+                      View All {filteredCatalogue.length} Styles <i className="bi bi-arrow-right ms-1" />
+                    </a>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+
+          {/* 6. Promotional Spotlight Banner */}
+          {promo.enabled !== false && (promo.title || promo.description) && (
+            <section className="container pb-5">
+              <div
+                className="rounded-3 overflow-hidden"
+                style={{ backgroundColor: "var(--bg-sidebar)", color: "#FFFFFF" }}
+              >
+                <div className="row g-0 align-items-center">
+                  <div className="col-12 col-lg-6 p-4 p-md-5">
+                    {promo.eyebrow && (
+                      <div className="section-eyebrow mb-2" style={{ color: "var(--accent-gold)" }}>
+                        {promo.eyebrow}
+                      </div>
+                    )}
+                    <h2 className="h1 text-white mb-3">{promo.title}</h2>
+                    {promo.description && (
+                      <p className="mb-4" style={{ color: "rgba(255,255,255,0.75)" }}>
+                        {promo.description}
+                      </p>
+                    )}
+                    <a href={promo.ctaLink || "./shop.html"} className="btn btn-brand-gold px-4 py-2">
+                      {promo.ctaText || "Explore Collection"} <i className="bi bi-arrow-right ms-1" />
+                    </a>
+                  </div>
+                  <div className="col-12 col-lg-6">
+                    {promoImg && (
+                      <img
+                        src={promoImg}
+                        alt={promo.title || "Editorial Campaign"}
+                        style={{ width: "100%", height: "100%", minHeight: 300, maxHeight: 400, objectFit: "cover", display: "block" }}
+                        loading="lazy"
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
+      );
+    }
+
+    function StoreHomePage() {
+      const { StoreLayout, StoreErrorBoundary } = window.StoreComponents;
+      return (
+        <StoreErrorBoundary>
+          <StoreLayout pageTitle="" activeNav="home">
+            <HomepageContent />
+          </StoreLayout>
+        </StoreErrorBoundary>
+      );
+    }
+
+    window.__STORE_HOME_MOUNTED__ = true;
+    ReactDOM.createRoot(document.getElementById("root")).render(<StoreHomePage />);
+  </script>
+</body>
+</html>
