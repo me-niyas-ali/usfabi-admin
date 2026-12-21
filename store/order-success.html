@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order Confirmed</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="../shared/styles/tokens.css?v=9" rel="stylesheet" />
+  <link href="./styles/store.css?v=9" rel="stylesheet" />
+  <style>
+    .success-hero-badge {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: rgba(25, 135, 84, 0.14);
+      color: #146C43;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+    }
+    .whatsapp-cta-card {
+      background: linear-gradient(135deg, #123B26 0%, #181715 100%);
+      color: #FFFFFF;
+      border-radius: var(--radius-md);
+      padding: 1.5rem;
+    }
+    @media print {
+      .store-announcement-bar,
+      .store-header,
+      .store-footer,
+      .no-print {
+        display: none !important;
+      }
+      body.store-body {
+        background: #FFFFFF !important;
+      }
+    }
+  </style>
+</head>
+<body class="store-body">
+  <div id="root">
+    <div class="d-flex flex-column align-items-center justify-content-center min-vh-100 p-4">
+      <div class="spinner-border text-dark mb-3" role="status"></div>
+      <div class="small text-secondary">Loading your order receipt...</div>
+    </div>
+  </div>
+
+  <!-- Global Boot Error Catcher -->
+  <script>
+    (function () {
+      function showBootError(title, detail) {
+        var root = document.getElementById("root");
+        if (!root) return;
+        root.innerHTML =
+          '<div class="container py-5" style="max-width:600px;">' +
+            '<div class="editorial-card p-4 border-danger">' +
+              '<h5 class="text-danger mb-2">' + title + '</h5>' +
+              '<pre class="bg-light p-3 rounded small mb-3" style="white-space:pre-wrap;">' + detail + '</pre>' +
+              '<button class="btn btn-brand-dark btn-sm" onclick="window.location.reload()">Reload</button>' +
+            '</div>' +
+          '</div>';
+      }
+      window.addEventListener("error", function (e) {
+        if (!window.__ORDER_SUCCESS_MOUNTED__) showBootError("Order Receipt Load Error", e.message || "Script error");
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        if (!window.__ORDER_SUCCESS_MOUNTED__) showBootError("Module Load Error", String(e.reason?.message || e.reason));
+      });
+    })();
+  </script>
+
+  <script type="module" src="../shared/bootstrap.js?v=9"></script>
+  <script type="module">
+    import * as storefrontService from "../shared/services/storefrontService.js?v=9";
+    import * as orderService from "../shared/services/orderService.js?v=9";
+
+    function attachSuccessServices() {
+      if (window.AppCore && window.AppCore.services) {
+        if (!window.AppCore.services.storefront) window.AppCore.services.storefront = storefrontService;
+        if (!window.AppCore.services.orders) window.AppCore.services.orders = orderService;
+      }
+      window.__STOREFRONT_SERVICE_FALLBACK__ = storefrontService;
+      window.__ORDER_SERVICE_FALLBACK__ = orderService;
+    }
+    attachSuccessServices();
+    window.addEventListener("appcore:ready", attachSuccessServices);
+  </script>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+  <script type="text/babel" src="./components/StoreLayout.jsx?v=9"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    function readStoredReceipt(orderId) {
+      try {
+        if (orderId) {
+          const byId = sessionStorage.getItem(`order_receipt_${orderId}`);
+          if (byId) return JSON.parse(byId);
+        }
+        const last = sessionStorage.getItem("last_order_receipt");
+        if (last) {
+          const parsed = JSON.parse(last);
+          if (!orderId || parsed.orderId === orderId) return parsed;
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    }
+
+    function OrderSuccessWorkspace() {
+      const { core, storeSettings, user, authReady, showToast } = window.StoreComponents.useStore();
+      const { StoreEmptyState } = window.StoreComponents;
+      const {
+        formatCurrency,
+        formatDateTime,
+        sanitizeUrl,
+        getQueryParam,
+        buildCustomerOrderWhatsAppUrl
+      } = core.utils;
+
+      const ordersApi = core.services.orders || window.__ORDER_SERVICE_FALLBACK__;
+      const currencySymbol = storeSettings?.currencySymbol || "₹";
+      const urlOrderId = getQueryParam("orderId");
+
+      const [order, setOrder] = useState(() => readStoredReceipt(urlOrderId));
+      const [loading, setLoading] = useState(() => !readStoredReceipt(urlOrderId));
+
+      // Recover from Firestore if signed-in customer refreshes or opens link in a new tab
+      useEffect(() => {
+        if (order) {
+          setLoading(false);
+          return;
+        }
+        if (!authReady) return;
+        if (!urlOrderId || !user || !ordersApi) {
+          setLoading(false);
+          return;
+        }
+
+        let active = true;
+        ordersApi
+          .getOrderById(urlOrderId)
+          .then((docData) => {
+            if (!active) return;
+            if (docData) setOrder(docData);
+          })
+          .catch((err) => {
+            console.warn("Could not fetch order from Firestore:", err);
+          })
+          .finally(() => {
+            if (active) setLoading(false);
+          });
+
+        return () => {
+          active = false;
+        };
+      }, [order, authReady, urlOrderId, user, ordersApi]);
+
+      const handleCopyOrderId = async () => {
+        if (!order?.orderId) return;
+        try {
+          await navigator.clipboard.writeText(order.orderId);
+          showToast(`Copied Order ID: ${order.orderId}`, "success");
+        } catch {
+          showToast(`Order ID: ${order.orderId}`, "info");
+        }
+      };
+
+      if (loading) {
+        return (
+          <div className="container py-5 text-center">
+            <div className="spinner-border text-dark mb-3" role="status" />
+            <div className="small text-secondary">Recovering order receipt...</div>
+          </div>
+        );
+      }
+
+      if (!order) {
+        return (
+          <div className="container py-5" style={{ maxWidth: 620 }}>
+            <StoreEmptyState
+              icon="bi-receipt"
+              title="Order Receipt Not Found in This Session"
+              description="Guest order receipts are stored only in your current browser tab session for privacy. If you ordered with an account, view all receipts under My Orders."
+              action={
+                <div className="d-flex flex-wrap justify-content-center gap-2">
+                  <a href="./account.html?tab=orders" className="btn btn-brand-dark btn-sm px-4">
+                    View My Orders
+                  </a>
+                  <a href="./index.html" className="btn btn-brand-outline btn-sm px-4">
+                    Continue Shopping
+                  </a>
+                </div>
+              }
+            />
+          </div>
+        );
+      }
+
+      const waUrl = buildCustomerOrderWhatsAppUrl(order, storeSettings);
+      const hasStoreWhatsApp = Boolean(storeSettings?.whatsappNumber);
+      const addr = order.address || {};
+      const orderTimestamp = order.createdAt || order.createdAtIso || new Date();
+
+      return (
+        <div className="container py-4 py-md-5" style={{ maxWidth: 880 }}>
+          {/* Hero Confirmation Banner */}
+          <div className="text-center mb-4">
+            <div className="success-hero-badge mb-3">
+              <i className="bi bi-check-lg" />
+            </div>
+            <div className="section-eyebrow mb-1">Order Placed Successfully</div>
+            <h1 className="h2 mb-2">Thank You, {order.customerName}!</h1>
+            <p className="text-secondary small mb-3">
+              Your order has been securely recorded and inventory has been reserved for your sizes.
+            </p>
+            <div className="d-inline-flex align-items-center gap-2 px-3 py-2 rounded border bg-white">
+              <span className="small text-secondary">Order ID:</span>
+              <strong className="font-monospace">{order.orderId}</strong>
+              <button
+                type="button"
+                className="btn btn-link btn-sm p-0 text-dark no-print"
+                onClick={handleCopyOrderId}
+                title="Copy Order ID"
+                aria-label="Copy Order ID"
+              >
+                <i className="bi bi-copy" />
+              </button>
+            </div>
+          </div>
+
+          {/* WhatsApp Confirmation CTA Card */}
+          <section className="whatsapp-cta-card mb-4 no-print">
+            <div className="row g-3 align-items-center">
+              <div className="col-12 col-md-8">
+                <div className="d-flex align-items-center gap-2 mb-1">
+                  <i className="bi bi-whatsapp fs-4 text-success" />
+                  <h2 className="h5 mb-0 text-white">Send Your Order on WhatsApp for Faster Dispatch</h2>
+                </div>
+                <p className="small mb-0" style={{ color: "rgba(255,255,255,0.78)" }}>
+                  Tap below to open WhatsApp with your complete order summary
+                  {order.paymentMethod === "UPI" ? " and UPI UTR reference" : ""} prefilled for instant confirmation with {storeSettings?.storeName || "our team"}.
+                </p>
+              </div>
+              <div className="col-12 col-md-4 text-md-end">
+                {hasStoreWhatsApp ? (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-success w-100 w-md-auto px-4 py-2 fw-semibold"
+                  >
+                    <i className="bi bi-whatsapp me-2" /> Confirm on WhatsApp
+                  </a>
+                ) : (
+                  <span className="badge text-bg-warning text-dark">
+                    Store WhatsApp not configured yet
+                  </span>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Complete Order Receipt Card */}
+          <section className="editorial-card p-4 p-md-5 mb-4">
+            <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 pb-3 mb-4 border-bottom">
+              <div>
+                <h3 className="h4 mb-1">{storeSettings?.storeName || "Order Receipt"}</h3>
+                <div className="text-secondary small">
+                  Placed on {formatDateTime(orderTimestamp)}
+                </div>
+              </div>
+              <div className="text-md-end">
+                <span className="status-pill status-pending">
+                  Status: {order.status || "Pending"}
+                </span>
+                <div className="mt-1 small">
+                  {order.paymentMethod === "UPI" ? (
+                    <span className={`badge ${order.paymentVerified ? "text-bg-success" : "text-bg-warning text-dark"}`}>
+                      {order.paymentVerified ? "UPI Verified" : "UPI — Pending Verification"}
+                    </span>
+                  ) : (
+                    <span className="badge text-bg-light border text-dark">
+                      Cash on Delivery (COD)
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Customer & Delivery Details */}
+            <div className="row g-3 mb-4 small">
+              <div className="col-12 col-md-6">
+                <div className="p-3 rounded border h-100" style={{ background: "var(--bg-main)" }}>
+                  <div className="text-uppercase fw-semibold text-secondary mb-2" style={{ fontSize: "0.7rem", letterSpacing: "0.08em" }}>
+                    Customer & Delivery Address
+                  </div>
+                  <div className="fw-bold">{order.customerName}</div>
+                  <div>{order.phone}</div>
+                  {order.whatsappNumber && order.whatsappNumber !== order.phone && (
+                    <div className="text-secondary">WhatsApp: {order.whatsappNumber}</div>
+                  )}
+                  <div className="text-secondary mt-2">
+                    {addr.street}
+                    {addr.landmark ? `, ${addr.landmark}` : ""}
+                    <br />
+                    {[addr.city, addr.state].filter(Boolean).join(", ")}
+                    {addr.pinCode ? ` - ${addr.pinCode}` : ""}
+                  </div>
+                </div>
+              </div>
+
+              <div className="col-12 col-md-6">
+                <div className="p-3 rounded border h-100" style={{ background: "var(--bg-main)" }}>
+                  <div className="text-uppercase fw-semibold text-secondary mb-2" style={{ fontSize: "0.7rem", letterSpacing: "0.08em" }}>
+                    Payment Details
+                  </div>
+                  <div className="fw-bold mb-1">
+                    {order.paymentMethod === "UPI" ? "Manual UPI Transfer" : "Cash on Delivery (COD)"}
+                  </div>
+                  {order.paymentMethod === "UPI" ? (
+                    <>
+                      <div className="font-monospace">
+                        UTR: <strong>{order.upiTransactionId || "—"}</strong>
+                      </div>
+                      <div className="text-secondary mt-1" style={{ fontSize: "0.76rem" }}>
+                        Your payment is marked <strong>Pending Verification</strong> until our team confirms the transfer in our bank account.
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-secondary">
+                      Please keep <strong>{formatCurrency(order.total, currencySymbol)}</strong> ready at the time of delivery.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Itemized Products */}
+            <div className="table-responsive border rounded mb-4">
+              <table className="table align-middle mb-0 small">
+                <thead className="table-light">
+                  <tr>
+                    <th>Product</th>
+                    <th className="text-center">Size</th>
+                    <th className="text-center">Qty</th>
+                    <th className="text-end">Unit Price</th>
+                    <th className="text-end">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(order.items || []).map((item, idx) => {
+                    const thumb = sanitizeUrl(item.imageUrl || "");
+                    const qty = Number(item.quantity) || 0;
+                    const price = Number(item.price) || 0;
+                    return (
+                      <tr key={`${item.productId || idx}-${item.size}`}>
+                        <td>
+                          <div className="d-flex align-items-center gap-2">
+                            {thumb ? (
+                              <img
+                                src={thumb}
+                                alt={item.title}
+                                className="rounded border flex-shrink-0"
+                                style={{ width: 42, height: 52, objectFit: "cover" }}
+                              />
+                            ) : (
+                              <div
+                                className="rounded bg-light d-flex align-items-center justify-content-center text-secondary flex-shrink-0"
+                                style={{ width: 42, height: 52 }}
+                              >
+                                <i className="bi bi-bag" />
+                              </div>
+                            )}
+                            <div>
+                              <div className="fw-semibold">{item.title}</div>
+                              {item.color && (
+                                <div className="text-secondary" style={{ fontSize: "0.73rem" }}>
+                                  Colour: {item.color}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="text-center">
+                          <span className="badge text-bg-light border text-dark">{item.size}</span>
+                        </td>
+                        <td className="text-center fw-semibold">{qty}</td>
+                        <td className="text-end">{formatCurrency(price, currencySymbol)}</td>
+                        <td className="text-end fw-semibold">
+                          {formatCurrency(price * qty, currencySymbol)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Totals Summary */}
+            <div className="row justify-content-end">
+              <div className="col-12 col-sm-7 col-md-5 small">
+                <div className="d-flex justify-content-between py-1 border-bottom">
+                  <span className="text-secondary">Subtotal</span>
+                  <span>{formatCurrency(order.subtotal, currencySymbol)}</span>
+                </div>
+                {Number(order.discountAmount) > 0 && (
+                  <div className="d-flex justify-content-between py-1 border-bottom text-success">
+                    <span>
+                      Discount {order.couponCode ? `(${order.couponCode})` : ""}
+                    </span>
+                    <span>−{formatCurrency(order.discountAmount, currencySymbol)}</span>
+                  </div>
+                )}
+                <div className="d-flex justify-content-between py-1 border-bottom">
+                  <span className="text-secondary">Shipping Fee</span>
+                  <span className={Number(order.shippingFee) === 0 ? "text-success fw-semibold" : ""}>
+                    {Number(order.shippingFee) === 0
+                      ? "FREE"
+                      : formatCurrency(order.shippingFee, currencySymbol)}
+                  </span>
+                </div>
+                <div className="d-flex justify-content-between py-2 fw-bold fs-5">
+                  <span>Final Total</span>
+                  <span style={{ color: "#9A6F00" }}>
+                    {formatCurrency(order.total, currencySymbol)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Bottom Navigation Actions */}
+          <div className="d-flex flex-wrap justify-content-center gap-2 no-print">
+            <a href="./account.html?tab=orders" className="btn btn-brand-dark px-4">
+              <i className="bi bi-truck me-1" /> Track Order
+            </a>
+            <button
+              type="button"
+              className="btn btn-brand-outline px-4"
+              onClick={() => window.print()}
+            >
+              <i className="bi bi-printer me-1" /> Print Receipt
+            </button>
+            <a href="./index.html" className="btn btn-brand-gold px-4">
+              Continue Shopping
+            </a>
+          </div>
+        </div>
+      );
+    }
+
+    function StoreOrderSuccessPage() {
+      const { StoreLayout, StoreErrorBoundary } = window.StoreComponents;
+      return (
+        <StoreErrorBoundary>
+          <StoreLayout pageTitle="Order Confirmed">
+            <OrderSuccessWorkspace />
+          </StoreLayout>
+        </StoreErrorBoundary>
+      );
+    }
+
+    window.__ORDER_SUCCESS_MOUNTED__ = true;
+    ReactDOM.createRoot(document.getElementById("root")).render(<StoreOrderSuccessPage />);
+  </script>
+</body>
+</html>
