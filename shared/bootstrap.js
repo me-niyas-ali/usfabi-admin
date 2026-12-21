@@ -15,6 +15,8 @@ import * as inventoryService from "./services/inventoryService.js";
 import * as categoryService from "./services/categoryService.js";
 import * as brandService from "./services/brandService.js";
 import * as orderService from "./services/orderService.js";
+import * as couponService from "./services/couponService.js";
+import * as customerService from "./services/customerService.js";
 
 window.AppCore = {
   ...firebaseConfig,
@@ -33,7 +35,9 @@ window.AppCore = {
     inventory: inventoryService,
     categories: categoryService,
     brands: brandService,
-    orders: orderService
+    orders: orderService,
+    coupons: couponService,
+    customers: customerService
   }
 };
 
