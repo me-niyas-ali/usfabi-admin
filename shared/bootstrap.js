@@ -9,6 +9,7 @@ import * as settingsService from "./services/settingsService.js";
 import * as activityLogService from "./services/activityLogService.js";
 import * as authService from "./services/authService.js";
 import * as adminBadgeService from "./services/adminBadgeService.js";
+import * as dashboardService from "./services/dashboardService.js";
 
 window.AppCore = {
   ...firebaseConfig,
@@ -21,7 +22,8 @@ window.AppCore = {
     settings: settingsService,
     activityLogs: activityLogService,
     auth: authService,
-    adminBadges: adminBadgeService
+    adminBadges: adminBadgeService,
+    dashboard: dashboardService
   }
 };
 
