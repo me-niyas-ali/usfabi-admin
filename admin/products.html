@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Products | Admin Studio</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="../shared/styles/tokens.css" rel="stylesheet" />
+  <link href="./styles/admin.css" rel="stylesheet" />
+  <style>
+    .edit-form-highlight {
+      border: 2px solid var(--accent-gold) !important;
+      box-shadow: 0 0 0 4px rgba(229, 169, 16, 0.14);
+    }
+    .img-preview-tile {
+      position: relative;
+      width: 78px;
+      height: 98px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      background: var(--bg-subtle);
+      flex-shrink: 0;
+    }
+    .img-preview-tile img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .size-grid-box {
+      background: var(--bg-main);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem;
+    }
+  </style>
+</head>
+<body class="admin-body">
+  <div id="root"></div>
+
+  <script type="module" src="../shared/bootstrap.js"></script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+  <script type="text/babel" src="./components/AdminLayout.jsx"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    const FALLBACK_CATEGORIES = ["T-Shirts", "Shirts", "Pants", "Jeans", "Socks"];
+
+    function createEmptyForm(defaultCategory = "T-Shirts", getDefaultSizes) {
+      const preset = getDefaultSizes ? getDefaultSizes(defaultCategory) : ["S", "M", "L", "XL", "XXL"];
+      const sizes = {};
+      preset.forEach((s) => { sizes[s] = 0; });
+      return {
+        title: "",
+        category: defaultCategory,
+        brand: "",
+        price: "",
+        color: "",
+        styleCode: "",
+        description: "",
+        fabric: "",
+        fit: "",
+        imageUrls: [""],
+        sizes,
+        isActive: true,
+        isFeatured: false
+      };
+    }
+
+    function ImagePreviewCard({ url, index }) {
+      const [broken, setBroken] = useState(false);
+
+      useEffect(() => {
+        setBroken(false);
+      }, [url]);
+
+      const trimmed = String(url || "").trim();
+      if (!trimmed) return null;
+
+      return (
+        <div className="d-flex flex-column align-items-center" style={{ width: 82 }}>
+          <div className={`img-preview-tile ${broken ? "border-danger" : ""}`}>
+            {broken ? (
+              <div className="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-danger p-1 text-center">
+                <i className="bi bi-image-alt fs-5" />
+                <span style={{ fontSize: "0.62rem", lineHeight: 1.1 }}>Broken URL</span>
+              </div>
+            ) : (
+              <img
+                src={trimmed}
+                alt={`Preview ${index + 1}`}
+                onError={() => setBroken(true)}
+                loading="lazy"
+              />
+            )}
+          </div>
+          <span className="text-secondary mt-1" style={{ fontSize: "0.68rem" }}>
+            {index === 0 ? "Primary" : `Photo ${index + 1}`}
+          </span>
+        </div>
+      );
+    }
+
+    function ProductsWorkspace() {
+      const { core, storeSettings, showToast, confirmAction } = window.AdminComponents.useAdminUI();
+      const { AdminSkeleton, AdminEmptyState } = window.AdminComponents;
+      const {
+        formatCurrency,
+        formatDateTime,
+        toDate,
+        getTotalStock,
+        getDefaultSizesForCategory,
+        sanitizeUrl,
+        validateProductForm
+      } = core.utils;
+
+      const currencySymbol = storeSettings?.currencySymbol || "₹";
+      const formSectionRef = useRef(null);
+      const csvInputRef = useRef(null);
+
+      // Live Collections
+      const [products, setProducts] = useState([]);
+      const [categories, setCategories] = useState([]);
+      const [brands, setBrands] = useState([]);
+      const [loading, setLoading] = useState(true);
+
+      // Form State
+      const [form, setForm] = useState(() => createEmptyForm("T-Shirts", getDefaultSizesForCategory));
+      const [editingId, setEditingId] = useState(null);
+      const [duplicateNotice, setDuplicateNotice] = useState("");
+      const [customSizeInput, setCustomSizeInput] = useState("");
+      const [formErrors, setFormErrors] = useState({});
+      const [saving, setSaving] = useState(false);
+
+      // List Filters & Sorting
+      const [search, setSearch] = useState("");
+      const [filterCategory, setFilterCategory] = useState("ALL");
+      const [filterStatus, setFilterStatus] = useState("ALL"); // ALL | ACTIVE | HIDDEN
+      const [filterStock, setFilterStock] = useState("ALL");   // ALL | IN_STOCK | LOW | OUT
+      const [sortBy, setSortBy] = useState("newest");          // newest | price_asc | price_desc
+
+      // View Modal & CSV Import State
+      const [viewProduct, setViewProduct] = useState(null);
+      const [importingCsv, setImportingCsv] = useState(false);
+
+      // Subscribe to products, categories, and brands
+      useEffect(() => {
+        const unsubProducts = core.services.products.subscribeAllProducts(
+          (list) => {
+            setProducts(list);
+            setLoading(false);
+          },
+          () => {
+            setLoading(false);
+            showToast("Failed to load products from Firestore.", "error");
+          }
+        );
+        const unsubCats = core.services.categories.subscribeCategories(setCategories);
+        const unsubBrands = core.services.brands.subscribeBrands(setBrands);
+
+        return () => {
+          unsubProducts();
+          unsubCats();
+          unsubBrands();
+        };
+      }, [core, showToast]);
+
+      const categoryOptions = useMemo(() => {
+        const names = categories.length > 0
+          ? categories.map((c) => c.name).filter(Boolean)
+          : FALLBACK_CATEGORIES;
+        // Include any category used by existing products so filters stay complete
+        const extra = products.map((p) => p.category).filter(Boolean);
+        return [...new Set([...names, ...extra])];
+      }, [categories, products]);
+
+      const brandOptions = useMemo(() => {
+        const names = brands.map((b) => b.name).filter(Boolean);
+        const extra = products.map((p) => p.brand).filter(Boolean);
+        return [...new Set([...names, ...extra])];
+      }, [brands, products]);
+
+      // Category-adaptive sizes while strictly preserving existing non-zero stock quantities
+      const handleCategoryChange = (nextCategory) => {
+        const prevPreset = getDefaultSizesForCategory(form.category);
+        const nextPreset = getDefaultSizesForCategory(nextCategory);
+
+        const nextSizes = {};
+        // 1. Add all new category preset sizes, preserving matching values
+        nextPreset.forEach((sz) => {
+          nextSizes[sz] = Number(form.sizes[sz]) || 0;
+        });
+        // 2. Preserve any previous/custom sizes that hold stock > 0 or were custom-added
+        Object.entries(form.sizes || {}).forEach(([sz, qty]) => {
+          const num = Number(qty) || 0;
+          const wasCustom = !prevPreset.includes(sz);
+          if (num > 0 || wasCustom) {
+            nextSizes[sz] = num;
+          }
+        });
+
+        setForm((prev) => ({
+          ...prev,
+          category: nextCategory,
+          sizes: nextSizes
+        }));
+      };
+
+      const handleSizeStockChange = (sizeLabel, rawValue) => {
+        const parsed = rawValue === "" ? 0 : Math.max(0, Math.floor(Number(rawValue) || 0));
+        setForm((prev) => ({
+          ...prev,
+          sizes: {
+            ...prev.sizes,
+            [sizeLabel]: parsed
+          }
+        }));
+      };
+
+      const handleAddCustomSize = () => {
+        const clean = customSizeInput.trim();
+        if (!clean) return;
+        if (Object.prototype.hasOwnProperty.call(form.sizes, clean)) {
+          showToast(`Size "${clean}" already exists.`, "warning");
+          return;
+        }
+        setForm((prev) => ({
+          ...prev,
+          sizes: { ...prev.sizes, [clean]: 0 }
+        }));
+        setCustomSizeInput("");
+      };
+
+      const handleRemoveSize = (sizeLabel) => {
+        if (Object.keys(form.sizes).length <= 1) {
+          showToast("A product must have at least one size option.", "warning");
+          return;
+        }
+        setForm((prev) => {
+          const copy = { ...prev.sizes };
+          delete copy[sizeLabel];
+          return { ...prev, sizes: copy };
+        });
+      };
+
+      const handleImageUrlChange = (idx, value) => {
+        setForm((prev) => {
+          const urls = [...prev.imageUrls];
+          urls[idx] = value;
+          return { ...prev, imageUrls: urls };
+        });
+      };
+
+      const handleAddImageUrlField = () => {
+        setForm((prev) => ({ ...prev, imageUrls: [...prev.imageUrls, ""] }));
+      };
+
+      const handleRemoveImageUrlField = (idx) => {
+        setForm((prev) => {
+          if (prev.imageUrls.length <= 1) return { ...prev, imageUrls: [""] };
+          return { ...prev, imageUrls: prev.imageUrls.filter((_, i) => i !== idx) };
+        });
+      };
+
+      const resetForm = () => {
+        setEditingId(null);
+        setDuplicateNotice("");
+        setFormErrors({});
+        setForm(createEmptyForm(categoryOptions[0] || "T-Shirts", getDefaultSizesForCategory));
+      };
+
+      const startEdit = (product) => {
+        setEditingId(product.id);
+        setDuplicateNotice("");
+        setFormErrors({});
+        const preset = getDefaultSizesForCategory(product.category || "T-Shirts");
+        const mergedSizes = {};
+        if (product.sizes && Object.keys(product.sizes).length > 0) {
+          Object.entries(product.sizes).forEach(([k, v]) => {
+            mergedSizes[k] = Math.max(0, Math.floor(Number(v) || 0));
+          });
+        } else {
+          preset.forEach((sz) => { mergedSizes[sz] = 0; });
+        }
+
+        setForm({
+          title: product.title || "",
+          category: product.category || "T-Shirts",
+          brand: product.brand || "",
+          price: String(product.price ?? ""),
+          color: product.color || "",
+          styleCode: product.styleCode || "",
+          description: product.description || "",
+          fabric: product.fabric || "",
+          fit: product.fit || "",
+          imageUrls: product.imageUrls && product.imageUrls.length > 0 ? [...product.imageUrls] : [""],
+          sizes: mergedSizes,
+          isActive: Boolean(product.isActive),
+          isFeatured: Boolean(product.isFeatured)
+        });
+        formSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+
+      /**
+       * Duplicate for Another Color:
+       * Prefills model details + matching styleCode so admin creates a separate product doc
+       * for the new colourway (variations are strictly size-only).
+       */
+      const startDuplicateForColor = (product) => {
+        setEditingId(null);
+        setFormErrors({});
+        const resetSizes = {};
+        const keys = product.sizes && Object.keys(product.sizes).length > 0
+          ? Object.keys(product.sizes)
+          : getDefaultSizesForCategory(product.category || "T-Shirts");
+        keys.forEach((k) => { resetSizes[k] = 0; });
+
+        setForm({
+          title: product.title || "",
+          category: product.category || "T-Shirts",
+          brand: product.brand || "",
+          price: String(product.price ?? ""),
+          color: "",
+          styleCode: product.styleCode || "",
+          description: product.description || "",
+          fabric: product.fabric || "",
+          fit: product.fit || "",
+          imageUrls: [""],
+          sizes: resetSizes,
+          isActive: true,
+          isFeatured: false
+        });
+        setDuplicateNotice(
+          `Creating a new colourway for "${product.title}" (Style Code: ${product.styleCode}). Enter the new Colour, Photo URLs, and Size Stock below.`
+        );
+        formSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (saving) return;
+
+        const candidate = {
+          ...form,
+          price: Number(form.price),
+          imageUrls: form.imageUrls.map((u) => u.trim()).filter(Boolean)
+        };
+
+        const check = validateProductForm(candidate);
+        if (!check.valid) {
+          setFormErrors(check.errors);
+          showToast("Please fix the highlighted form fields.", "error");
+          return;
+        }
+
+        setFormErrors({});
+        setSaving(true);
+        try {
+          if (editingId) {
+            await core.services.products.updateProduct(editingId, candidate);
+            showToast(`Updated "${candidate.title}" (${candidate.color}).`, "success");
+          } else {
+            await core.services.products.createProduct(candidate);
+            showToast(`Added "${candidate.title}" (${candidate.color}) to catalogue.`, "success");
+          }
+          resetForm();
+        } catch (err) {
+          console.error("Save product error:", err);
+          showToast(err.message || "Failed to save product.", "error");
+        } finally {
+          setSaving(false);
+        }
+      };
+
+      const handleToggleActive = async (product) => {
+        const nextActive = !product.isActive;
+        try {
+          await core.services.products.toggleProductActive(product.id, nextActive, product.title);
+          showToast(
+            nextActive ? `Published "${product.title}" to storefront.` : `Hidden "${product.title}" from storefront.`,
+            "success"
+          );
+        } catch (err) {
+          showToast("Failed to update product visibility.", "error");
+        }
+      };
+
+      const handleDeleteProduct = async (product) => {
+        const ok = await confirmAction({
+          title: "Delete Product Permanently?",
+          message: `Delete "${product.title}" (${product.color || "Standard"})? Existing orders keep their snapshot, but this product will be removed from the storefront and catalogue.`,
+          confirmText: "Delete Product",
+          variant: "crimson"
+        });
+        if (!ok) return;
+
+        try {
+          await core.services.products.deleteProduct(product.id, product.title);
+          if (editingId === product.id) resetForm();
+          showToast(`Deleted "${product.title}".`, "success");
+        } catch (err) {
+          showToast("Failed to delete product.", "error");
+        }
+      };
+
+      // CSV Export
+      const handleExportCsv = () => {
+        if (products.length === 0) {
+          showToast("No products to export.", "warning");
+          return;
+        }
+        const csv = core.services.products.buildProductsCsv(products);
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `products-export-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${products.length} product(s) to CSV.`, "success");
+      };
+
+      // CSV Import
+      const handleImportCsvFile = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        e.target.value = "";
+
+        setImportingCsv(true);
+        try {
+          const text = await file.text();
+          const parsedList = core.services.products.parseProductsCsv(text);
+          let imported = 0;
+          let skipped = 0;
+
+          for (const item of parsedList) {
+            const check = validateProductForm(item);
+            if (!check.valid) {
+              skipped += 1;
+              continue;
+            }
+            await core.services.products.createProduct(item);
+            imported += 1;
+          }
+
+          await core.services.activityLogs.logAdminActivity({
+            action: "PRODUCTS_CSV_IMPORTED",
+            recordId: file.name,
+            metadata: { imported, skipped }
+          });
+
+          showToast(
+            `CSV Import complete: ${imported} added${skipped > 0 ? `, ${skipped} skipped (invalid rows)` : ""}.`,
+            imported > 0 ? "success" : "warning"
+          );
+        } catch (err) {
+          console.error("CSV import error:", err);
+          showToast(err.message || "Failed to import CSV file.", "error");
+        } finally {
+          setImportingCsv(false);
+        }
+      };
+
+      // Filtered & Sorted Products
+      const filteredProducts = useMemo(() => {
+        const term = search.trim().toLowerCase();
+        const list = products.filter((p) => {
+          if (term) {
+            const hay = `${p.title || ""} ${p.color || ""} ${p.category || ""} ${p.styleCode || ""} ${p.brand || ""}`.toLowerCase();
+            if (!hay.includes(term)) return false;
+          }
+          if (filterCategory !== "ALL" && p.category !== filterCategory) return false;
+          if (filterStatus === "ACTIVE" && !p.isActive) return false;
+          if (filterStatus === "HIDDEN" && p.isActive) return false;
+
+          const totalStock = getTotalStock(p.sizes);
+          const hasLowSize = Object.values(p.sizes || {}).some((q) => Number(q) > 0 && Number(q) <= 3);
+          if (filterStock === "IN_STOCK" && totalStock <= 0) return false;
+          if (filterStock === "LOW" && !(totalStock > 0 && (hasLowSize || totalStock <= 5))) return false;
+          if (filterStock === "OUT" && totalStock > 0) return false;
+
+          return true;
+        });
+
+        return [...list].sort((a, b) => {
+          if (sortBy === "price_asc") return (Number(a.price) || 0) - (Number(b.price) || 0);
+          if (sortBy === "price_desc") return (Number(b.price) || 0) - (Number(a.price) || 0);
+          const ta = toDate(a.createdAt)?.getTime() || 0;
+          const tb = toDate(b.createdAt)?.getTime() || 0;
+          return tb - ta;
+        });
+      }, [products, search, filterCategory, filterStatus, filterStock, sortBy, getTotalStock, toDate]);
+
+      // Count sibling colours by styleCode
+      const styleCodeCounts = useMemo(() => {
+        const map = {};
+        products.forEach((p) => {
+          const code = (p.styleCode || "").toUpperCase();
+          if (code) map[code] = (map[code] || 0) + 1;
+        });
+        return map;
+      }, [products]);
+
+      return (
+        <div className="d-flex flex-column gap-4">
+          {/* Product Create / Edit Form */}
+          <section
+            ref={formSectionRef}
+            className={`editorial-card p-4 ${editingId ? "edit-form-highlight" : ""}`}
+          >
+            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <div>
+                <h2 className="h5 mb-0 d-flex align-items-center gap-2">
+                  {editingId ? (
+                    <>
+                      <span className="badge text-bg-warning text-dark">EDITING</span>
+                      Edit Product Colourway
+                    </>
+                  ) : (
+                    <>Add New Product Colourway</>
+                  )}
+                </h2>
+                <p className="text-secondary small mb-0">
+                  Variations are strictly size-only. Add each colour of the same design as its own product using the same <strong>Style Code</strong>.
+                </p>
+              </div>
+              <div className="d-flex flex-wrap gap-2">
+                {editingId && (
+                  <button type="button" className="btn btn-brand-outline btn-sm" onClick={resetForm}>
+                    <i className="bi bi-x-lg me-1" /> Cancel Edit
+                  </button>
+                )}
+                <input
+                  ref={csvInputRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="d-none"
+                  onChange={handleImportCsvFile}
+                />
+                <button
+                  type="button"
+                  className="btn btn-brand-outline btn-sm"
+                  onClick={() => csvInputRef.current?.click()}
+                  disabled={importingCsv}
+                >
+                  <i className="bi bi-upload me-1" />
+                  {importingCsv ? "Importing..." : "Import CSV"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-brand-outline btn-sm"
+                  onClick={handleExportCsv}
+                >
+                  <i className="bi bi-download me-1" /> Export CSV
+                </button>
+              </div>
+            </div>
+
+            {duplicateNotice && (
+              <div className="alert alert-warning small d-flex align-items-center justify-content-between gap-2 py-2 mb-3">
+                <span>
+                  <i className="bi bi-palette me-2" />
+                  {duplicateNotice}
+                </span>
+                <button
+                  type="button"
+                  className="btn-close btn-sm"
+                  aria-label="Clear notice"
+                  onClick={() => setDuplicateNotice("")}
+                />
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} noValidate>
+              <div className="row g-3">
+                {/* Title */}
+                <div className="col-12 col-md-5">
+                  <label className="form-label small fw-semibold" htmlFor="prodTitle">
+                    Product Title *
+                  </label>
+                  <input
+                    id="prodTitle"
+                    type="text"
+                    className={`form-control ${formErrors.title ? "is-invalid" : ""}`}
+                    placeholder="e.g., Heavyweight Supima Cotton T-Shirt"
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  />
+                  {formErrors.title && <div className="invalid-feedback">{formErrors.title}</div>}
+                </div>
+
+                {/* Category */}
+                <div className="col-6 col-md-3">
+                  <label className="form-label small fw-semibold" htmlFor="prodCategory">
+                    Category *
+                  </label>
+                  <select
+                    id="prodCategory"
+                    className={`form-select ${formErrors.category ? "is-invalid" : ""}`}
+                    value={form.category}
+                    onChange={(e) => handleCategoryChange(e.target.value)}
+                  >
+                    {categoryOptions.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                  {formErrors.category && <div className="invalid-feedback">{formErrors.category}</div>}
+                </div>
+
+                {/* Brand (Optional) */}
+                <div className="col-6 col-md-2">
+                  <label className="form-label small fw-semibold" htmlFor="prodBrand">
+                    Brand
+                  </label>
+                  <select
+                    id="prodBrand"
+                    className="form-select"
+                    value={form.brand}
+                    onChange={(e) => setForm({ ...form, brand: e.target.value })}
+                  >
+                    <option value="">— None —</option>
+                    {brandOptions.map((b) => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Price */}
+                <div className="col-12 col-md-2">
+                  <label className="form-label small fw-semibold" htmlFor="prodPrice">
+                    Price ({currencySymbol}) *
+                  </label>
+                  <input
+                    id="prodPrice"
+                    type="number"
+                    min="1"
+                    step="1"
+                    className={`form-control ${formErrors.price ? "is-invalid" : ""}`}
+                    placeholder="799"
+                    value={form.price}
+                    onChange={(e) => setForm({ ...form, price: e.target.value })}
+                  />
+                  {formErrors.price && <div className="invalid-feedback">{formErrors.price}</div>}
+                </div>
+
+                {/* Single Colour */}
+                <div className="col-6 col-md-3">
+                  <label className="form-label small fw-semibold" htmlFor="prodColor">
+                    Colour (Single) *
+                  </label>
+                  <input
+                    id="prodColor"
+                    type="text"
+                    className={`form-control ${formErrors.color ? "is-invalid" : ""}`}
+                    placeholder="e.g., Charcoal Black"
+                    value={form.color}
+                    onChange={(e) => setForm({ ...form, color: e.target.value })}
+                  />
+                  {formErrors.color && <div className="invalid-feedback">{formErrors.color}</div>}
+                </div>
+
+                {/* Style Code */}
+                <div className="col-6 col-md-3">
+                  <label className="form-label small fw-semibold" htmlFor="prodStyleCode">
+                    Style Code (Links Colors) *
+                  </label>
+                  <input
+                    id="prodStyleCode"
+                    type="text"
+                    className={`form-control text-uppercase ${formErrors.styleCode ? "is-invalid" : ""}`}
+                    placeholder="e.g., TS100"
+                    value={form.styleCode}
+                    onChange={(e) => setForm({ ...form, styleCode: e.target.value.toUpperCase() })}
+                  />
+                  {formErrors.styleCode && <div className="invalid-feedback">{formErrors.styleCode}</div>}
+                </div>
+
+                {/* Fabric */}
+                <div className="col-6 col-md-3">
+                  <label className="form-label small fw-semibold" htmlFor="prodFabric">
+                    Fabric (Optional)
+                  </label>
+                  <input
+                    id="prodFabric"
+                    type="text"
+                    className="form-control"
+                    placeholder="e.g., 100% Combed Cotton, 220 GSM"
+                    value={form.fabric}
+                    onChange={(e) => setForm({ ...form, fabric: e.target.value })}
+                  />
+                </div>
+
+                {/* Fit */}
+                <div className="col-6 col-md-3">
+                  <label className="form-label small fw-semibold" htmlFor="prodFit">
+                    Fit (Optional)
+                  </label>
+                  <input
+                    id="prodFit"
+                    type="text"
+                    className="form-control"
+                    placeholder="e.g., Regular Fit / Relaxed"
+                    value={form.fit}
+                    onChange={(e) => setForm({ ...form, fit: e.target.value })}
+                  />
+                </div>
+
+                {/* Description */}
+                <div className="col-12">
+                  <label className="form-label small fw-semibold" htmlFor="prodDesc">
+                    Description
+                  </label>
+                  <textarea
+                    id="prodDesc"
+                    rows="2"
+                    className="form-control"
+                    placeholder="Editorial description, styling notes, care instructions..."
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  />
+                </div>
+
+                {/* Image URLs + Live Previews */}
+                <div className="col-12 col-lg-6">
+                  <div className="d-flex justify-content-between align-items-center mb-1">
+                    <label className="form-label small fw-semibold mb-0">
+                      Product Image URLs (HTTPS) *
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn-link btn-sm p-0 text-decoration-none fw-semibold"
+                      onClick={handleAddImageUrlField}
+                    >
+                      <i className="bi bi-plus-circle me-1" /> Add Image URL
+                    </button>
+                  </div>
+
+                  <div className="d-flex flex-column gap-2">
+                    {form.imageUrls.map((url, idx) => (
+                      <div key={idx} className="input-group input-group-sm">
+                        <span className="input-group-text bg-light text-secondary">
+                          {idx === 0 ? "Main" : `#${idx + 1}`}
+                        </span>
+                        <input
+                          type="url"
+                          className="form-control"
+                          placeholder="https://example.com/photo.jpg"
+                          value={url}
+                          onChange={(e) => handleImageUrlChange(idx, e.target.value)}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline-danger"
+                          onClick={() => handleRemoveImageUrlField(idx)}
+                          aria-label="Remove image URL"
+                        >
+                          <i className="bi bi-trash" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  {formErrors.imageUrls && (
+                    <div className="text-danger small mt-1">{formErrors.imageUrls}</div>
+                  )}
+
+                  {/* Live Thumbnails */}
+                  {form.imageUrls.some((u) => u.trim()) && (
+                    <div className="d-flex flex-wrap gap-2 mt-2 pt-2 border-top">
+                      {form.imageUrls.map((url, idx) => (
+                        <ImagePreviewCard key={`${idx}-${url}`} url={url} index={idx} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Size-Only Stock Grid */}
+                <div className="col-12 col-lg-6">
+                  <div className="d-flex justify-content-between align-items-center mb-1">
+                    <label className="form-label small fw-semibold mb-0">
+                      Size-Only Stock Quantities * (Total: {getTotalStock(form.sizes)})
+                    </label>
+                    <span className="text-secondary" style={{ fontSize: "0.72rem" }}>
+                      Auto-adapts to category while keeping stock
+                    </span>
+                  </div>
+
+                  <div className="size-grid-box">
+                    <div className="row g-2">
+                      {Object.entries(form.sizes).map(([sizeLabel, qty]) => (
+                        <div key={sizeLabel} className="col-4 col-sm-3">
+                          <div className="bg-white border rounded p-2">
+                            <div className="d-flex justify-content-between align-items-center mb-1">
+                              <span className="fw-semibold small">{sizeLabel}</span>
+                              <button
+                                type="button"
+                                className="btn btn-link p-0 text-secondary"
+                                style={{ fontSize: "0.72rem", lineHeight: 1 }}
+                                onClick={() => handleRemoveSize(sizeLabel)}
+                                title={`Remove size ${sizeLabel}`}
+                                aria-label={`Remove size ${sizeLabel}`}
+                              >
+                                <i className="bi bi-x" />
+                              </button>
+                            </div>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              className="form-control form-control-sm text-center fw-semibold"
+                              value={qty}
+                              onChange={(e) => handleSizeStockChange(sizeLabel, e.target.value)}
+                              aria-label={`Stock for size ${sizeLabel}`}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Add Custom Size */}
+                    <div className="input-group input-group-sm mt-3">
+                      <input
+                        type="text"
+                        className="form-control"
+                        placeholder="Add custom size (e.g., XS, 40, XXXL)"
+                        value={customSizeInput}
+                        onChange={(e) => setCustomSizeInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddCustomSize();
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-brand-outline"
+                        onClick={handleAddCustomSize}
+                      >
+                        <i className="bi bi-plus-lg me-1" /> Add Size
+                      </button>
+                    </div>
+                  </div>
+                  {formErrors.sizes && <div className="text-danger small mt-1">{formErrors.sizes}</div>}
+                </div>
+
+                {/* Visibility Toggles & Submit */}
+                <div className="col-12 d-flex flex-wrap align-items-center justify-content-between gap-3 pt-2 border-top">
+                  <div className="d-flex flex-wrap gap-4">
+                    <div className="form-check form-switch">
+                      <input
+                        id="prodActive"
+                        type="checkbox"
+                        className="form-check-input"
+                        checked={form.isActive}
+                        onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                      />
+                      <label className="form-check-label small fw-medium" htmlFor="prodActive">
+                        Published (Visible on Storefront)
+                      </label>
+                    </div>
+                    <div className="form-check form-switch">
+                      <input
+                        id="prodFeatured"
+                        type="checkbox"
+                        className="form-check-input"
+                        checked={form.isFeatured}
+                        onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+                      />
+                      <label className="form-check-label small fw-medium" htmlFor="prodFeatured">
+                        Featured in Trending Now
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="d-flex gap-2">
+                    {editingId && (
+                      <button type="button" className="btn btn-brand-outline px-3" onClick={resetForm}>
+                        Cancel
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      className={`btn ${editingId ? "btn-brand-gold" : "btn-brand-dark"} px-4`}
+                      disabled={saving}
+                    >
+                      {saving ? (
+                        <>
+                          <span className="spinner-border spinner-border-sm me-2" />
+                          Saving...
+                        </>
+                      ) : editingId ? (
+                        <>
+                          <i className="bi bi-check2-circle me-1" /> Update Product
+                        </>
+                      ) : (
+                        <>
+                          <i className="bi bi-plus-lg me-1" /> Save Product
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </form>
+          </section>
+
+          {/* Filter & Search Toolbar */}
+          <section className="editorial-card p-3">
+            <div className="row g-2 align-items-center">
+              <div className="col-12 col-lg-4">
+                <div className="input-group input-group-sm">
+                  <span className="input-group-text bg-white">
+                    <i className="bi bi-search text-secondary" />
+                  </span>
+                  <input
+                    type="search"
+                    className="form-control"
+                    placeholder="Search title, colour, category, style code..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="col-6 col-md-3 col-lg-2">
+                <select
+                  className="form-select form-select-sm"
+                  value={filterCategory}
+                  onChange={(e) => setFilterCategory(e.target.value)}
+                  aria-label="Filter by category"
+                >
+                  <option value="ALL">All Categories</option>
+                  {categoryOptions.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-6 col-md-3 col-lg-2">
+                <select
+                  className="form-select form-select-sm"
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                  aria-label="Filter by status"
+                >
+                  <option value="ALL">All Visibility</option>
+                  <option value="ACTIVE">Published</option>
+                  <option value="HIDDEN">Hidden</option>
+                </select>
+              </div>
+              <div className="col-6 col-md-3 col-lg-2">
+                <select
+                  className="form-select form-select-sm"
+                  value={filterStock}
+                  onChange={(e) => setFilterStock(e.target.value)}
+                  aria-label="Filter by stock"
+                >
+                  <option value="ALL">All Stock</option>
+                  <option value="IN_STOCK">In Stock</option>
+                  <option value="LOW">Low Stock</option>
+                  <option value="OUT">Out of Stock</option>
+                </select>
+              </div>
+              <div className="col-6 col-md-3 col-lg-2">
+                <select
+                  className="form-select form-select-sm"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  aria-label="Sort products"
+                >
+                  <option value="newest">Newest First</option>
+                  <option value="price_asc">Price: Low to High</option>
+                  <option value="price_desc">Price: High to Low</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          {/* Product Listing Table */}
+          <section className="editorial-card overflow-hidden">
+            <div className="px-4 py-3 border-bottom d-flex justify-content-between align-items-center">
+              <span className="small fw-semibold">
+                Showing {filteredProducts.length} of {products.length} colourways
+              </span>
+              {(search || filterCategory !== "ALL" || filterStatus !== "ALL" || filterStock !== "ALL") && (
+                <button
+                  type="button"
+                  className="btn btn-link btn-sm p-0 text-decoration-none"
+                  onClick={() => {
+                    setSearch("");
+                    setFilterCategory("ALL");
+                    setFilterStatus("ALL");
+                    setFilterStock("ALL");
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+
+            {loading ? (
+              <div className="p-4">
+                <AdminSkeleton rows={5} height={58} />
+              </div>
+            ) : filteredProducts.length === 0 ? (
+              <div className="p-4">
+                <AdminEmptyState
+                  icon="bi-bag"
+                  title="No products match your filters"
+                  description="Add your first product colourway above or clear active filters."
+                />
+              </div>
+            ) : (
+              <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0 small">
+                  <thead className="table-light">
+                    <tr>
+                      <th>Product</th>
+                      <th>Category & Colour</th>
+                      <th>Style Code</th>
+                      <th className="text-end">Price</th>
+                      <th>Size-Level Stock</th>
+                      <th>Status</th>
+                      <th className="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredProducts.map((prod) => {
+                      const thumb = sanitizeUrl(prod.imageUrls?.[0] || "");
+                      const totalStock = getTotalStock(prod.sizes);
+                      const siblingCount = styleCodeCounts[(prod.styleCode || "").toUpperCase()] || 1;
+
+                      return (
+                        <tr key={prod.id}>
+                          <td>
+                            <div className="d-flex align-items-center gap-2">
+                              {thumb ? (
+                                <img
+                                  src={thumb}
+                                  alt={prod.title}
+                                  className="rounded flex-shrink-0"
+                                  style={{ width: 44, height: 55, objectFit: "cover" }}
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div
+                                  className="rounded bg-light d-flex align-items-center justify-content-center text-secondary flex-shrink-0"
+                                  style={{ width: 44, height: 55 }}
+                                >
+                                  <i className="bi bi-image" />
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="fw-semibold text-truncate" style={{ maxWidth: 210 }}>
+                                  {prod.title}
+                                </div>
+                                <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+                                  {prod.brand ? `${prod.brand} • ` : ""}
+                                  {formatDateTime(prod.createdAt, false)}
+                                  {prod.isFeatured && (
+                                    <span className="badge text-bg-warning text-dark ms-1">Trending</span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="fw-medium">{prod.category}</div>
+                            <div className="text-secondary">{prod.color || "—"}</div>
+                          </td>
+                          <td>
+                            <span className="badge text-bg-light border text-dark font-monospace">
+                              {prod.styleCode || "—"}
+                            </span>
+                            {siblingCount > 1 && (
+                              <div className="text-secondary" style={{ fontSize: "0.7rem" }}>
+                                {siblingCount} colours linked
+                              </div>
+                            )}
+                          </td>
+                          <td className="text-end fw-semibold">
+                            {formatCurrency(prod.price, currencySymbol)}
+                          </td>
+                          <td>
+                            <div className="d-flex flex-wrap gap-1 mb-1">
+                              {Object.entries(prod.sizes || {}).map(([sz, q]) => {
+                                const num = Number(q) || 0;
+                                const cls =
+                                  num === 0
+                                    ? "text-bg-danger"
+                                    : num <= 3
+                                    ? "text-bg-warning text-dark"
+                                    : "text-bg-light border text-dark";
+                                return (
+                                  <span key={sz} className={`badge ${cls}`}>
+                                    {sz}: {num}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                            <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+                              Total: <strong>{totalStock}</strong>
+                            </div>
+                          </td>
+                          <td>
+                            <span
+                              className={`status-pill ${
+                                prod.isActive ? "status-delivered" : "status-cancelled"
+                              }`}
+                            >
+                              {prod.isActive ? "Published" : "Hidden"}
+                            </span>
+                          </td>
+                          <td className="text-end">
+                            <div className="btn-group btn-group-sm">
+                              <button
+                                type="button"
+                                className="btn btn-outline-secondary"
+                                title="View product details"
+                                onClick={() => setViewProduct(prod)}
+                              >
+                                <i className="bi bi-eye" />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline-dark"
+                                title="Edit product"
+                                onClick={() => startEdit(prod)}
+                              >
+                                <i className="bi bi-pencil" />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline-warning text-dark"
+                                title="Duplicate for another colour of this model"
+                                onClick={() => startDuplicateForColor(prod)}
+                              >
+                                <i className="bi bi-palette" />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline-secondary"
+                                title={prod.isActive ? "Hide from storefront" : "Publish to storefront"}
+                                onClick={() => handleToggleActive(prod)}
+                              >
+                                <i className={`bi ${prod.isActive ? "bi-eye-slash" : "bi-check2-circle"}`} />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline-danger"
+                                title="Delete product"
+                                onClick={() => handleDeleteProduct(prod)}
+                              >
+                                <i className="bi bi-trash" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Product Quick-View Modal */}
+          {viewProduct && (
+            <div
+              className="admin-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              onClick={() => setViewProduct(null)}
+            >
+              <div
+                className="admin-modal-dialog"
+                style={{ maxWidth: 640 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-4 py-3 border-bottom d-flex justify-content-between align-items-center">
+                  <h5 className="mb-0">{viewProduct.title}</h5>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Close"
+                    onClick={() => setViewProduct(null)}
+                  />
+                </div>
+                <div className="p-4">
+                  <div className="row g-3">
+                    <div className="col-12 col-sm-5">
+                      <div className="ratio-fashion rounded">
+                        {viewProduct.imageUrls?.[0] ? (
+                          <img src={sanitizeUrl(viewProduct.imageUrls[0])} alt={viewProduct.title} />
+                        ) : (
+                          <div className="w-100 h-100 d-flex align-items-center justify-content-center text-secondary">
+                            No Image
+                          </div>
+                        )}
+                      </div>
+                      {viewProduct.imageUrls?.length > 1 && (
+                        <div className="d-flex gap-2 mt-2 overflow-auto">
+                          {viewProduct.imageUrls.slice(1).map((u, i) => (
+                            <img
+                              key={i}
+                              src={sanitizeUrl(u)}
+                              alt=""
+                              className="rounded border"
+                              style={{ width: 48, height: 60, objectFit: "cover" }}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="col-12 col-sm-7 small">
+                      <div className="fs-5 fw-bold mb-2">
+                        {formatCurrency(viewProduct.price, currencySymbol)}
+                      </div>
+                      <div className="mb-2">
+                        <span className="badge text-bg-dark me-1">{viewProduct.category}</span>
+                        <span className="badge text-bg-light border text-dark me-1">
+                          Colour: {viewProduct.color}
+                        </span>
+                        <span className="badge text-bg-light border text-dark font-monospace">
+                          {viewProduct.styleCode}
+                        </span>
+                      </div>
+                      {viewProduct.brand && <p className="mb-1"><strong>Brand:</strong> {viewProduct.brand}</p>}
+                      {viewProduct.fabric && <p className="mb-1"><strong>Fabric:</strong> {viewProduct.fabric}</p>}
+                      {viewProduct.fit && <p className="mb-2"><strong>Fit:</strong> {viewProduct.fit}</p>}
+                      <p className="text-secondary mb-3">
+                        {viewProduct.description || "No description provided."}
+                      </p>
+                      <div className="fw-semibold mb-1">
+                        Size Stock (Total: {getTotalStock(viewProduct.sizes)})
+                      </div>
+                      <div className="d-flex flex-wrap gap-1 mb-3">
+                        {Object.entries(viewProduct.sizes || {}).map(([sz, q]) => (
+                          <span key={sz} className="badge text-bg-light border text-dark">
+                            {sz}: {q}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="text-secondary" style={{ fontSize: "0.75rem" }}>
+                        Created: {formatDateTime(viewProduct.createdAt)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="px-4 py-3 bg-light border-top d-flex justify-content-between">
+                  <button
+                    type="button"
+                    className="btn btn-brand-outline btn-sm"
+                    onClick={() => {
+                      const target = viewProduct;
+                      setViewProduct(null);
+                      startDuplicateForColor(target);
+                    }}
+                  >
+                    <i className="bi bi-palette me-1" /> Duplicate for Another Color
+                  </button>
+                  <div className="d-flex gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-brand-dark btn-sm"
+                      onClick={() => {
+                        const target = viewProduct;
+                        setViewProduct(null);
+                        startEdit(target);
+                      }}
+                    >
+                      Edit Product
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-brand-outline btn-sm"
+                      onClick={() => setViewProduct(null)}
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function AdminProductsPage() {
+      const { AdminLayout } = window.AdminComponents;
+      return (
+        <AdminLayout activePage="products" pageTitle="Products">
+          <ProductsWorkspace />
+        </AdminLayout>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<AdminProductsPage />);
+  </script>
+</body>
+</html>
