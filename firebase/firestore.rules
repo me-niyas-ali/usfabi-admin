@@ -19,7 +19,7 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    // Validates that a standard size key (if present) never goes negative or increases during checkout
+    // Validates that standard size keys never go negative or increase during checkout
     function validSizeDecrease(key) {
       return !(key in request.resource.data.sizes)
         || (
@@ -98,8 +98,14 @@ service cloud.firestore {
     }
 
     // ORDERS
+    // resource == null on `get` allows checkout transactions to verify Order ID uniqueness
+    // without exposing any existing order to guests or other customers.
     match /orders/{orderId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow get: if resource == null
+        || isAdmin()
+        || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow list: if isAdmin()
+        || (isSignedIn() && resource.data.customerId == request.auth.uid);
       allow create: if isValidOrderCreate(orderId);
       allow update, delete: if isAdmin();
     }
