@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Account</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="../shared/styles/tokens.css?v=10" rel="stylesheet" />
+  <link href="./styles/store.css?v=10" rel="stylesheet" />
+  <style>
+    .account-nav-btn {
+      width: 100%;
+      text-align: left;
+      padding: 0.72rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      transition: all var(--transition-fast);
+    }
+    .account-nav-btn:hover {
+      background: var(--bg-subtle);
+    }
+    .account-nav-btn.active {
+      background: var(--bg-sidebar);
+      color: var(--accent-gold);
+      font-weight: 600;
+    }
+    .account-avatar-lg {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--bg-sidebar);
+      color: var(--accent-gold);
+      font-family: var(--font-heading);
+      font-size: 1.45rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body class="store-body">
+  <div id="root">
+    <div class="d-flex flex-column align-items-center justify-content-center min-vh-100 p-4">
+      <div class="spinner-border text-dark mb-3" role="status"></div>
+      <div class="small text-secondary">Loading your account...</div>
+    </div>
+  </div>
+
+  <!-- Global Boot Error Catcher -->
+  <script>
+    (function () {
+      function showBootError(title, detail) {
+        var root = document.getElementById("root");
+        if (!root) return;
+        root.innerHTML =
+          '<div class="container py-5" style="max-width:600px;">' +
+            '<div class="editorial-card p-4 border-danger">' +
+              '<h5 class="text-danger mb-2">' + title + '</h5>' +
+              '<pre class="bg-light p-3 rounded small mb-3" style="white-space:pre-wrap;">' + detail + '</pre>' +
+              '<button class="btn btn-brand-dark btn-sm" onclick="window.location.reload()">Reload</button>' +
+            '</div>' +
+          '</div>';
+      }
+      window.addEventListener("error", function (e) {
+        if (!window.__ACCOUNT_MOUNTED__) showBootError("Account Load Error", e.message || "Script error");
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        if (!window.__ACCOUNT_MOUNTED__) showBootError("Module Load Error", String(e.reason?.message || e.reason));
+      });
+    })();
+  </script>
+
+  <script type="module" src="../shared/bootstrap.js?v=10"></script>
+  <script type="module">
+    import * as storefrontService from "../shared/services/storefrontService.js?v=10";
+    import * as orderService from "../shared/services/orderService.js?v=10";
+    import * as returnService from "../shared/services/returnService.js?v=10";
+
+    function attachAccountServices() {
+      if (window.AppCore && window.AppCore.services) {
+        if (!window.AppCore.services.storefront) window.AppCore.services.storefront = storefrontService;
+        if (!window.AppCore.services.orders) window.AppCore.services.orders = orderService;
+        if (!window.AppCore.services.returns) window.AppCore.services.returns = returnService;
+      }
+      window.__STOREFRONT_SERVICE_FALLBACK__ = storefrontService;
+      window.__ORDER_SERVICE_FALLBACK__ = orderService;
+      window.__RETURN_SERVICE_FALLBACK__ = returnService;
+    }
+    attachAccountServices();
+    window.addEventListener("appcore:ready", attachAccountServices);
+  </script>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+  <script type="text/babel" src="./components/SizeSelector.jsx?v=10"></script>
+  <script type="text/babel" src="./components/ProductCard.jsx?v=10"></script>
+  <script type="text/babel" src="./components/OrderTracker.jsx?v=10"></script>
+  <script type="text/babel" src="./components/StoreLayout.jsx?v=10"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const ACCOUNT_TABS = [
+      { key: "profile", label: "Profile", icon: "bi-person" },
+      { key: "orders", label: "My Orders", icon: "bi-box-seam" },
+      { key: "address", label: "Saved Address", icon: "bi-geo-alt" },
+      { key: "wishlist", label: "Wishlist", icon: "bi-heart" },
+      { key: "settings", label: "Account Settings", icon: "bi-gear" }
+    ];
+
+    const RETURN_REASONS = [
+      "Size too small",
+      "Size too large",
+      "Prefer another colourway",
+      "Received damaged or defective item",
+      "Wrong item or size delivered",
+      "Fabric / fit not as expected"
+    ];
+
+    const INDIAN_STATES = [
+      "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh",
+      "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jammu & Kashmir",
+      "Jharkhand", "Karnataka", "Kerala", "Ladakh", "Madhya Pradesh", "Maharashtra",
+      "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Puducherry",
+      "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
+      "Uttar Pradesh", "Uttarakhand", "West Bengal"
+    ];
+
+    function getStatusPillClass(status) {
+      switch (status) {
+        case "Pending": return "status-pending";
+        case "Confirmed": return "status-confirmed";
+        case "Shipped": return "status-shipped";
+        case "Delivered": return "status-delivered";
+        case "Cancelled": return "status-cancelled";
+        default: return "status-pending";
+      }
+    }
+
+    function AccountWorkspace() {
+      const {
+        core,
+        storeSettings,
+        activeProducts,
+        user,
+        userProfile,
+        authReady,
+        wishlistIds,
+        clearWishlist,
+        openAuthModal,
+        showToast
+      } = window.StoreComponents.useStore();
+      const { OrderTracker, ProductCard, StoreEmptyState } = window.StoreComponents;
+      const {
+        formatCurrency,
+        formatDateTime,
+        sanitizeUrl,
+        getQueryParam,
+        isValidIndianPhone,
+        isValidPinCode,
+        buildWhatsAppUrl
+      } = core.utils;
+
+      const ordersApi = core.services.orders || window.__ORDER_SERVICE_FALLBACK__;
+      const returnsApi = core.services.returns || window.__RETURN_SERVICE_FALLBACK__;
+      const currencySymbol = storeSettings?.currencySymbol || "₹";
+
+      const [activeTab, setActiveTab] = useState(() => {
+        const t = getQueryParam("tab").toLowerCase();
+        return ACCOUNT_TABS.some((x) => x.key === t) ? t : "orders";
+      });
+
+      // Live Orders & Returns
+      const [orders, setOrders] = useState([]);
+      const [ordersLoading, setOrdersLoading] = useState(true);
+      const [ordersError, setOrdersError] = useState("");
+      const [returnsList, setReturnsList] = useState([]);
+
+      // Profile Form
+      const [profileForm, setProfileForm] = useState({ name: "", phone: "" });
+      const [profileSaving, setProfileSaving] = useState(false);
+
+      // Saved Address Form
+      const [addressForm, setAddressForm] = useState({
+        street: "",
+        landmark: "",
+        city: "",
+        state: "",
+        pinCode: ""
+      });
+      const [addressSaving, setAddressSaving] = useState(false);
+
+      // Account Settings Actions
+      const [resetSending, setResetSending] = useState(false);
+      const [signingOut, setSigningOut] = useState(false);
+
+      // Return / Exchange Request Modal
+      const [returnModalOrder, setReturnModalOrder] = useState(null);
+      const [returnItemIdx, setReturnItemIdx] = useState(0);
+      const [returnType, setReturnType] = useState("Exchange");
+      const [returnReason, setReturnReason] = useState(RETURN_REASONS[0]);
+      const [returnNotes, setReturnNotes] = useState("");
+      const [exchangeSize, setExchangeSize] = useState("");
+      const [exchangeProductId, setExchangeProductId] = useState("");
+      const [returnSubmitting, setReturnSubmitting] = useState(false);
+
+      const switchTab = (key) => {
+        setActiveTab(key);
+        const url = new URL(window.location.href);
+        url.searchParams.set("tab", key);
+        window.history.replaceState({}, "", url.toString());
+      };
+
+      // Hydrate Profile & Address forms when profile loads
+      useEffect(() => {
+        if (!user) return;
+        setProfileForm({
+          name: userProfile?.name || user.displayName || "",
+          phone: userProfile?.phone || ""
+        });
+        const addr = userProfile?.address || {};
+        setAddressForm({
+          street: addr.street || "",
+          landmark: addr.landmark || "",
+          city: addr.city || "",
+          state: addr.state || "",
+          pinCode: addr.pinCode || ""
+        });
+      }, [user, userProfile]);
+
+      // Subscribe to customer's real-time orders & return requests
+      useEffect(() => {
+        if (!user) {
+          setOrders([]);
+          setReturnsList([]);
+          setOrdersLoading(false);
+          return;
+        }
+
+        setOrdersLoading(true);
+        setOrdersError("");
+
+        const unsubOrders = ordersApi
+          ? ordersApi.subscribeCustomerOrders(
+              user.uid,
+              (list) => {
+                setOrders(list);
+                setOrdersLoading(false);
+                setOrdersError("");
+              },
+              (err) => {
+                setOrdersLoading(false);
+                const msg =
+                  err?.code === "failed-precondition"
+                    ? "Firestore needs the (customerId, createdAt) composite index for orders. Open Browser Console to click the one-click index creation link."
+                    : "Unable to load your orders right now. Please refresh and try again.";
+                setOrdersError(msg);
+              }
+            )
+          : () => {};
+
+        const unsubReturns = returnsApi
+          ? returnsApi.subscribeCustomerReturns(user.uid, setReturnsList)
+          : () => {};
+
+        return () => {
+          unsubOrders();
+          unsubReturns();
+        };
+      }, [user, ordersApi, returnsApi]);
+
+      // Active wishlisted products
+      const wishlistedProducts = useMemo(() => {
+        const byId = new Map(activeProducts.map((p) => [p.id, p]));
+        return wishlistIds.map((id) => byId.get(id)).filter(Boolean);
+      }, [activeProducts, wishlistIds]);
+
+      // Sibling colourway options for the item selected inside Return/Exchange Modal
+      const productById = useMemo(
+        () => new Map(activeProducts.map((p) => [p.id, p])),
+        [activeProducts]
+      );
+
+      const selectedReturnItem = returnModalOrder?.items?.[returnItemIdx] || null;
+
+      const siblingColorProducts = useMemo(() => {
+        if (!selectedReturnItem?.productId) return [];
+        const baseProd = productById.get(selectedReturnItem.productId);
+        if (!baseProd?.styleCode) return baseProd ? [baseProd] : [];
+        return activeProducts.filter(
+          (p) => (p.styleCode || "").toUpperCase() === baseProd.styleCode.toUpperCase()
+        );
+      }, [selectedReturnItem, productById, activeProducts]);
+
+      const exchangeTargetProduct = useMemo(() => {
+        if (exchangeProductId && productById.has(exchangeProductId)) {
+          return productById.get(exchangeProductId);
+        }
+        if (selectedReturnItem?.productId && productById.has(selectedReturnItem.productId)) {
+          return productById.get(selectedReturnItem.productId);
+        }
+        return null;
+      }, [exchangeProductId, selectedReturnItem, productById]);
+
+      const openReturnModal = (order) => {
+        const firstItem = order.items?.[0] || null;
+        setReturnModalOrder(order);
+        setReturnItemIdx(0);
+        setReturnType("Exchange");
+        setReturnReason(RETURN_REASONS[0]);
+        setReturnNotes("");
+        setExchangeProductId(firstItem?.productId || "");
+        setExchangeSize(firstItem?.size || "");
+      };
+
+      const handleProfileSave = async (e) => {
+        e.preventDefault();
+        if (!user || profileSaving) return;
+
+        if (profileForm.name.trim().length < 2) {
+          showToast("Please enter your full name.", "error");
+          return;
+        }
+        if (profileForm.phone.trim() && !isValidIndianPhone(profileForm.phone)) {
+          showToast("Enter a valid 10-digit Indian mobile number.", "error");
+          return;
+        }
+
+        setProfileSaving(true);
+        try {
+          await core.services.auth.updateCustomerProfile(user.uid, {
+            name: profileForm.name,
+            phone: profileForm.phone
+          });
+          showToast("Profile updated successfully.", "success");
+        } catch (err) {
+          showToast(err.message || "Failed to update profile.", "error");
+        } finally {
+          setProfileSaving(false);
+        }
+      };
+
+      const handleAddressSave = async (e) => {
+        e.preventDefault();
+        if (!user || addressSaving) return;
+
+        if (!addressForm.street.trim() || !addressForm.city.trim() || !addressForm.state.trim()) {
+          showToast("Street, city, and state are required.", "error");
+          return;
+        }
+        if (!isValidPinCode(addressForm.pinCode)) {
+          showToast("Enter a valid 6-digit PIN code.", "error");
+          return;
+        }
+
+        setAddressSaving(true);
+        try {
+          await core.services.auth.updateCustomerProfile(user.uid, {
+            address: addressForm
+          });
+          showToast("Saved delivery address updated.", "success");
+        } catch (err) {
+          showToast(err.message || "Failed to save delivery address.", "error");
+        } finally {
+          setAddressSaving(false);
+        }
+      };
+
+      const handlePasswordReset = async () => {
+        if (!user?.email || resetSending) return;
+        setResetSending(true);
+        try {
+          await core.services.auth.requestPasswordReset(user.email);
+          showToast(`Password reset email sent to ${user.email}.`, "success", 4500);
+        } catch (err) {
+          showToast("Could not send password reset email. Try again shortly.", "error");
+        } finally {
+          setResetSending(false);
+        }
+      };
+
+      const handleSignOut = async () => {
+        if (signingOut) return;
+        setSigningOut(true);
+        try {
+          await core.services.auth.logoutUser();
+          showToast("You have been signed out.", "info");
+          window.location.href = "./index.html";
+        } catch {
+          setSigningOut(false);
+          showToast("Sign-out failed. Please try again.", "error");
+        }
+      };
+
+      const handleReturnSubmit = async (e) => {
+        e.preventDefault();
+        if (!returnModalOrder || !selectedReturnItem || !returnsApi || returnSubmitting) return;
+
+        setReturnSubmitting(true);
+        try {
+          await returnsApi.submitReturnRequest({
+            orderId: returnModalOrder.orderId || returnModalOrder.id,
+            customerName: returnModalOrder.customerName || userProfile?.name || user.displayName,
+            phone: returnModalOrder.phone || userProfile?.phone || "",
+            requestType: returnType,
+            item: selectedReturnItem,
+            reason: returnReason,
+            notes: returnNotes,
+            exchangeSize: returnType === "Exchange" ? exchangeSize : "",
+            exchangeProductId: returnType === "Exchange" ? (exchangeProductId || selectedReturnItem.productId) : "",
+            exchangeColor: returnType === "Exchange" ? (exchangeTargetProduct?.color || selectedReturnItem.color || "") : ""
+          });
+          setReturnModalOrder(null);
+          showToast("Return/exchange request submitted! Our team will review it shortly.", "success", 4500);
+        } catch (err) {
+          console.error("Return request error:", err);
+          showToast(err.message || "Could not submit return request.", "error");
+        } finally {
+          setReturnSubmitting(false);
+        }
+      };
+
+      if (!authReady) {
+        return (
+          <div className="container py-5 text-center">
+            <div className="spinner-border text-dark mb-3" role="status" />
+            <div className="small text-secondary">Checking your account session...</div>
+          </div>
+        );
+      }
+
+      if (!user) {
+        return (
+          <div className="container py-5" style={{ maxWidth: 560 }}>
+            <div className="editorial-card p-5 text-center">
+              <div
+                className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+                style={{ width: 64, height: 64, background: "var(--bg-subtle)" }}
+              >
+                <i className="bi bi-person-lock fs-3" />
+              </div>
+              <h1 className="h3 mb-2">Sign In to Your Account</h1>
+              <p className="text-secondary small mb-4">
+                Track real-time order updates, manage saved delivery addresses, request exchanges, and sync your wishlist across devices.
+              </p>
+              <div className="d-flex flex-wrap justify-content-center gap-2">
+                <button
+                  type="button"
+                  className="btn btn-brand-dark px-4"
+                  onClick={() => openAuthModal("login")}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-brand-gold px-4"
+                  onClick={() => openAuthModal("register")}
+                >
+                  Create Account
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      const displayName = userProfile?.name || user.displayName || "Customer";
+      const avatarInitial = displayName.trim().charAt(0).toUpperCase() || "C";
+
+      // Map existing returns by orderId
+      const returnsByOrderId = new Map();
+      returnsList.forEach((r) => {
+        const list = returnsByOrderId.get(r.orderId) || [];
+        list.push(r);
+        returnsByOrderId.set(r.orderId, list);
+      });
+
+      return (
+        <div className="container py-4 py-md-5">
+          {/* Header */}
+          <div className="editorial-card p-4 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div className="d-flex align-items-center gap-3">
+              <div className="account-avatar-lg">{avatarInitial}</div>
+              <div>
+                <h1 className="h4 mb-0">{displayName}</h1>
+                <div className="text-secondary small">{user.email}</div>
+              </div>
+            </div>
+            <div className="d-flex flex-wrap gap-2">
+              <a href="./shop.html" className="btn btn-brand-outline btn-sm">
+                Continue Shopping
+              </a>
+              <button
+                type="button"
+                className="btn btn-outline-danger btn-sm"
+                onClick={handleSignOut}
+                disabled={signingOut}
+              >
+                <i className="bi bi-box-arrow-right me-1" />
+                {signingOut ? "Signing out..." : "Sign Out"}
+              </button>
+            </div>
+          </div>
+
+          <div className="row g-4">
+            {/* Left Sidebar Navigation */}
+            <aside className="col-12 col-lg-3">
+              <div className="editorial-card p-2 d-flex flex-column gap-1">
+                {ACCOUNT_TABS.map((tab) => {
+                  const badge =
+                    tab.key === "orders"
+                      ? orders.length
+                      : tab.key === "wishlist"
+                      ? wishlistedProducts.length
+                      : null;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      className={`account-nav-btn ${activeTab === tab.key ? "active" : ""}`}
+                      onClick={() => switchTab(tab.key)}
+                    >
+                      <span className="d-flex align-items-center gap-2">
+                        <i className={`bi ${tab.icon}`} />
+                        <span>{tab.label}</span>
+                      </span>
+                      {badge !== null && (
+                        <span className="badge text-bg-light border text-dark">{badge}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+
+            {/* Right Active Tab Panel */}
+            <section className="col-12 col-lg-9">
+              {/* TAB 1: PROFILE */}
+              {activeTab === "profile" && (
+                <div className="editorial-card p-4">
+                  <h2 className="h4 mb-1">Personal Profile</h2>
+                  <p className="text-secondary small mb-4">
+                    Update your contact name and phone number used to prefill checkout.
+                  </p>
+
+                  <form onSubmit={handleProfileSave} className="row g-3" style={{ maxWidth: 560 }}>
+                    <div className="col-12">
+                      <label className="form-label small fw-semibold" htmlFor="profName">
+                        Full Name *
+                      </label>
+                      <input
+                        id="profName"
+                        type="text"
+                        className="form-control"
+                        value={profileForm.name}
+                        onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                        required
+                      />
+                    </div>
+
+                    <div className="col-12">
+                      <label className="form-label small fw-semibold" htmlFor="profEmail">
+                        Email Address
+                      </label>
+                      <input
+                        id="profEmail"
+                        type="email"
+                        className="form-control bg-light"
+                        value={user.email || ""}
+                        disabled
+                      />
+                      <div className="form-text small">
+                        Your login email is managed securely by Firebase Authentication.
+                      </div>
+                    </div>
+
+                    <div className="col-12">
+                      <label className="form-label small fw-semibold" htmlFor="profPhone">
+                        Mobile Number (10-digit Indian)
+                      </label>
+                      <input
+                        id="profPhone"
+                        type="tel"
+                        className="form-control"
+                        placeholder="+91 98765 43210"
+                        value={profileForm.phone}
+                        onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="col-12 pt-2">
+                      <button type="submit" className="btn btn-brand-dark px-4" disabled={profileSaving}>
+                        {profileSaving ? "Saving..." : "Save Profile"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* TAB 2: MY ORDERS (Real-Time + 4-Stage Tracker + Returns) */}
+              {activeTab === "orders" && (
+                <div className="d-flex flex-column gap-3">
+                  <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                      <h2 className="h4 mb-0">My Orders ({orders.length})</h2>
+                      <p className="text-secondary small mb-0">
+                        Live status updates straight from our fulfillment desk.
+                      </p>
+                    </div>
+                    <span className="small text-secondary d-flex align-items-center gap-2">
+                      <span className="d-inline-block rounded-circle bg-success" style={{ width: 8, height: 8 }} />
+                      Real-time tracking active
+                    </span>
+                  </div>
+
+                  {ordersError && (
+                    <div className="alert alert-warning small mb-0">{ordersError}</div>
+                  )}
+
+                  {ordersLoading ? (
+                    <div className="d-flex flex-column gap-3">
+                      <div className="skeleton w-100" style={{ height: 180 }} />
+                      <div className="skeleton w-100" style={{ height: 180 }} />
+                    </div>
+                  ) : orders.length === 0 ? (
+                    <StoreEmptyState
+                      icon="bi-box-seam"
+                      title="You haven't placed an order yet"
+                      description="Once you complete checkout while signed in, your orders and live tracking stages will appear here."
+                      action={<a href="./shop.html" className="btn btn-brand-dark btn-sm px-4">Start Shopping</a>}
+                    />
+                  ) : (
+                    orders.map((order) => {
+                      const orderId = order.orderId || order.id;
+                      const orderReturns = returnsByOrderId.get(orderId) || [];
+                      const supportWaUrl = storeSettings?.whatsappNumber
+                        ? buildWhatsAppUrl(
+                            storeSettings.whatsappNumber,
+                            `Hi ${storeSettings.storeName || "team"}, I need help regarding my order *${orderId}* (Status: ${order.status || "Pending"}).`
+                          )
+                        : "";
+
+                      return (
+                        <article key={order.id} className="editorial-card overflow-hidden">
+                          {/* Order Card Header */}
+                          <div className="px-4 py-3 bg-light border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                            <div className="d-flex flex-wrap align-items-center gap-3">
+                              <div>
+                                <div className="text-secondary" style={{ fontSize: "0.7rem" }}>ORDER ID</div>
+                                <strong className="font-monospace">{orderId}</strong>
+                              </div>
+                              <div>
+                                <div className="text-secondary" style={{ fontSize: "0.7rem" }}>PLACED ON</div>
+                                <strong>{formatDateTime(order.createdAt, false)}</strong>
+                              </div>
+                              <div>
+                                <div className="text-secondary" style={{ fontSize: "0.7rem" }}>PAYMENT</div>
+                                <strong>
+                                  {order.paymentMethod === "UPI" ? "Manual UPI" : "COD"}
+                                  {order.paymentMethod === "UPI" && (
+                                    <span className={`ms-1 ${order.paymentVerified ? "text-success" : "text-warning-emphasis"}`}>
+                                      ({order.paymentVerified ? "Verified" : "Pending Verify"})
+                                    </span>
+                                  )}
+                                </strong>
+                              </div>
+                            </div>
+
+                            <div className="d-flex align-items-center gap-2">
+                              <span className={`status-pill ${getStatusPillClass(order.status)}`}>
+                                {order.status || "Pending"}
+                              </span>
+                              <span className="fs-6 fw-bold">
+                                {formatCurrency(order.total, currencySymbol)}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="p-4 d-flex flex-column gap-3">
+                            {/* Visual 4-Stage Tracker */}
+                            <OrderTracker
+                              status={order.status || "Pending"}
+                              cancelReason={order.cancelReason}
+                              cancelledAt={order.cancelledAt}
+                              formatDateTime={formatDateTime}
+                            />
+
+                            {/* Itemized Products */}
+                            <div className="border-top pt-3 d-flex flex-column gap-2">
+                              {(order.items || []).map((item, idx) => {
+                                const thumb = sanitizeUrl(item.imageUrl || "");
+                                return (
+                                  <div
+                                    key={`${item.productId || idx}-${item.size}`}
+                                    className="d-flex align-items-center justify-content-between gap-3 small"
+                                  >
+                                    <div className="d-flex align-items-center gap-2 min-w-0">
+                                      {thumb ? (
+                                        <img
+                                          src={thumb}
+                                          alt={item.title}
+                                          className="rounded border flex-shrink-0"
+                                          style={{ width: 42, height: 52, objectFit: "cover" }}
+                                        />
+                                      ) : (
+                                        <div
+                                          className="rounded bg-light d-flex align-items-center justify-content-center text-secondary flex-shrink-0"
+                                          style={{ width: 42, height: 52 }}
+                                        >
+                                          <i className="bi bi-bag" />
+                                        </div>
+                                      )}
+                                      <div className="min-w-0">
+                                        <a
+                                          href={item.productId ? `./product.html?id=${encodeURIComponent(item.productId)}` : "#"}
+                                          className="fw-semibold text-truncate d-block"
+                                        >
+                                          {item.title}
+                                        </a>
+                                        <div className="text-secondary" style={{ fontSize: "0.75rem" }}>
+                                          {item.color ? `${item.color} • ` : ""}Size: <strong>{item.size}</strong> • Qty: {item.quantity}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div className="fw-semibold flex-shrink-0">
+                                      {formatCurrency((Number(item.price) || 0) * (Number(item.quantity) || 0), currencySymbol)}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            {/* Coupon / Totals Footer Note */}
+                            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top small text-secondary">
+                              <div>
+                                Subtotal: {formatCurrency(order.subtotal, currencySymbol)}
+                                {order.couponCode && (
+                                  <span className="ms-2 text-success">
+                                    • Coupon <strong>{order.couponCode}</strong> (−{formatCurrency(order.discountAmount, currencySymbol)})
+                                  </span>
+                                )}
+                                <span className="ms-2">
+                                  • Shipping: {Number(order.shippingFee) === 0 ? "FREE" : formatCurrency(order.shippingFee, currencySymbol)}
+                                </span>
+                              </div>
+
+                              <div className="d-flex flex-wrap gap-2">
+                                {order.status === "Delivered" && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-brand-outline btn-sm"
+                                    onClick={() => openReturnModal(order)}
+                                  >
+                                    <i className="bi bi-arrow-return-left me-1" /> Request Return / Exchange
+                                  </button>
+                                )}
+                                {supportWaUrl && (
+                                  <a
+                                    href={supportWaUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="btn btn-outline-success btn-sm"
+                                  >
+                                    <i className="bi bi-whatsapp me-1" /> WhatsApp Support
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Existing Return / Exchange Requests on this order */}
+                            {orderReturns.length > 0 && (
+                              <div className="rounded p-3 small" style={{ background: "var(--bg-main)", border: "1px solid var(--border-color)" }}>
+                                <div className="fw-semibold mb-2">
+                                  <i className="bi bi-arrow-return-left me-1 text-warning" />
+                                  Return / Exchange Requests
+                                </div>
+                                <div className="d-flex flex-column gap-2">
+                                  {orderReturns.map((ret) => (
+                                    <div key={ret.id} className="d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white border rounded p-2">
+                                      <div>
+                                        <strong>{ret.requestType}</strong> — {ret.item?.title} ({ret.item?.size})
+                                        <div className="text-secondary" style={{ fontSize: "0.74rem" }}>
+                                          Reason: {ret.reason}
+                                          {ret.requestType === "Exchange" && ret.exchangeSize && (
+                                            <span> • Requested: {ret.exchangeColor || ret.item?.color} / Size {ret.exchangeSize}</span>
+                                          )}
+                                          {ret.refundAmount > 0 && (
+                                            <span> • Refund: {formatCurrency(ret.refundAmount, currencySymbol)} ({ret.refundStatus})</span>
+                                          )}
+                                        </div>
+                                      </div>
+                                      <span className={`badge ${
+                                        ret.status === "Completed" || ret.status === "Approved"
+                                          ? "text-bg-success"
+                                          : ret.status === "Rejected"
+                                          ? "text-bg-danger"
+                                          : "text-bg-warning text-dark"
+                                      }`}>
+                                        {ret.status}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+
+              {/* TAB 3: SAVED ADDRESS */}
+              {activeTab === "address" && (
+                <div className="editorial-card p-4">
+                  <h2 className="h4 mb-1">Saved Delivery Address</h2>
+                  <p className="text-secondary small mb-4">
+                    Your default address automatically prefills during checkout.
+                  </p>
+
+                  <form onSubmit={handleAddressSave} className="row g-3" style={{ maxWidth: 640 }}>
+                    <div className="col-12">
+                      <label className="form-label small fw-semibold" htmlFor="addrStreet">
+                        Street Address / House / Flat *
+                      </label>
+                      <input
+                        id="addrStreet"
+                        type="text"
+                        className="form-control"
+                        value={addressForm.street}
+                        onChange={(e) => setAddressForm({ ...addressForm, street: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="col-12">
+                      <label className="form-label small fw-semibold" htmlFor="addrLandmark">
+                        Landmark (Optional)
+                      </label>
+                      <input
+                        id="addrLandmark"
+                        type="text"
+                        className="form-control"
+                        value={addressForm.landmark}
+                        onChange={(e) => setAddressForm({ ...addressForm, landmark: e.target.value })}
+                      />
+                    </div>
+                    <div className="col-12 col-sm-5">
+                      <label className="form-label small fw-semibold" htmlFor="addrCity">
+                        City / Town *
+                      </label>
+                      <input
+                        id="addrCity"
+                        type="text"
+                        className="form-control"
+                        value={addressForm.city}
+                        onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="col-7 col-sm-4">
+                      <label className="form-label small fw-semibold" htmlFor="addrState">
+                        State *
+                      </label>
+                      <input
+                        id="addrState"
+                        type="text"
+                        list="account-states-list"
+                        className="form-control"
+                        value={addressForm.state}
+                        onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })}
+                        required
+                      />
+                      <datalist id="account-states-list">
+                        {INDIAN_STATES.map((st) => <option key={st} value={st} />)}
+                      </datalist>
+                    </div>
+                    <div className="col-5 col-sm-3">
+                      <label className="form-label small fw-semibold" htmlFor="addrPin">
+                        PIN Code *
+                      </label>
+                      <input
+                        id="addrPin"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength="6"
+                        className="form-control"
+                        value={addressForm.pinCode}
+                        onChange={(e) =>
+                          setAddressForm({ ...addressForm, pinCode: e.target.value.replace(/\D/g, "").slice(0, 6) })
+                        }
+                        required
+                      />
+                    </div>
+
+                    <div className="col-12 pt-2">
+                      <button type="submit" className="btn btn-brand-dark px-4" disabled={addressSaving}>
+                        {addressSaving ? "Saving..." : "Save Delivery Address"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* TAB 4: WISHLIST */}
+              {activeTab === "wishlist" && (
+                <div className="d-flex flex-column gap-3">
+                  <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                      <h2 className="h4 mb-0">Saved Wishlist ({wishlistedProducts.length})</h2>
+                      <p className="text-secondary small mb-0">Synced to your account across devices.</p>
+                    </div>
+                    <div className="d-flex gap-2">
+                      <a href="./wishlist.html" className="btn btn-brand-outline btn-sm">
+                        Open Full Wishlist
+                      </a>
+                      {wishlistedProducts.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-outline-danger btn-sm"
+                          onClick={() => window.confirm("Clear your wishlist?") && clearWishlist()}
+                        >
+                          Clear All
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {wishlistedProducts.length === 0 ? (
+                    <StoreEmptyState
+                      icon="bi-heart"
+                      title="No saved items yet"
+                      description="Tap the heart icon on any style while browsing to build your personal wardrobe shortlist."
+                      action={<a href="./shop.html" className="btn btn-brand-dark btn-sm px-4">Browse Collection</a>}
+                    />
+                  ) : (
+                    <div className="row g-3">
+                      {wishlistedProducts.map((prod) => (
+                        <div key={prod.id} className="col-6 col-md-4">
+                          <ProductCard product={prod} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* TAB 5: ACCOUNT SETTINGS */}
+              {activeTab === "settings" && (
+                <div className="editorial-card p-4 d-flex flex-column gap-4">
+                  <div>
+                    <h2 className="h4 mb-1">Account Security & Settings</h2>
+                    <p className="text-secondary small mb-0">
+                      Manage password recovery and sign-in sessions.
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded border d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div className="small">
+                      <div className="fw-semibold">Reset Account Password</div>
+                      <div className="text-secondary">
+                        Send a secure password reset link to <strong>{user.email}</strong>.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-brand-outline btn-sm"
+                      onClick={handlePasswordReset}
+                      disabled={resetSending}
+                    >
+                      {resetSending ? "Sending..." : "Send Reset Link"}
+                    </button>
+                  </div>
+
+                  <div className="p-3 rounded border d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div className="small">
+                      <div className="fw-semibold">Sign Out</div>
+                      <div className="text-secondary">
+                        Sign out of your customer account on this browser.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-brand-crimson btn-sm"
+                      onClick={handleSignOut}
+                      disabled={signingOut}
+                    >
+                      <i className="bi bi-box-arrow-right me-1" />
+                      {signingOut ? "Signing out..." : "Sign Out"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* RETURN / EXCHANGE REQUEST MODAL */}
+          {returnModalOrder && (
+            <div
+              className="store-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              onClick={() => !returnSubmitting && setReturnModalOrder(null)}
+            >
+              <div className="store-modal-card p-4" style={{ maxWidth: 540 }} onClick={(e) => e.stopPropagation()}>
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                  <div>
+                    <h5 className="mb-0">Request Return or Exchange</h5>
+                    <div className="text-secondary small font-monospace">
+                      Order {returnModalOrder.orderId || returnModalOrder.id}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    onClick={() => !returnSubmitting && setReturnModalOrder(null)}
+                    aria-label="Close"
+                  />
+                </div>
+
+                <form onSubmit={handleReturnSubmit} className="d-flex flex-column gap-3 small">
+                  <div>
+                    <label className="form-label fw-semibold" htmlFor="retItem">Select Item *</label>
+                    <select
+                      id="retItem"
+                      className="form-select form-select-sm"
+                      value={returnItemIdx}
+                      onChange={(e) => {
+                        const idx = Number(e.target.value);
+                        const item = returnModalOrder.items?.[idx];
+                        setReturnItemIdx(idx);
+                        setExchangeProductId(item?.productId || "");
+                        setExchangeSize(item?.size || "");
+                      }}
+                    >
+                      {(returnModalOrder.items || []).map((it, idx) => (
+                        <option key={`${it.productId || idx}-${it.size}`} value={idx}>
+                          {it.title} ({it.color || "Standard"}, Size {it.size}) × {it.quantity}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="form-label fw-semibold">Request Type *</label>
+                    <div className="btn-group btn-group-sm w-100">
+                      <button
+                        type="button"
+                        className={`btn ${returnType === "Exchange" ? "btn-brand-dark" : "btn-brand-outline"}`}
+                        onClick={() => setReturnType("Exchange")}
+                      >
+                        Size / Colourway Exchange
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn ${returnType === "Refund" ? "btn-brand-dark" : "btn-brand-outline"}`}
+                        onClick={() => setReturnType("Refund")}
+                      >
+                        Return & Refund
+                      </button>
+                    </div>
+                  </div>
+
+                  {returnType === "Exchange" && (
+                    <div className="p-3 rounded border" style={{ background: "var(--bg-main)" }}>
+                      <div className="row g-2">
+                        {siblingColorProducts.length > 1 && (
+                          <div className="col-12 col-sm-6">
+                            <label className="form-label fw-semibold mb-1" htmlFor="retColorProd">
+                              Preferred Colourway
+                            </label>
+                            <select
+                              id="retColorProd"
+                              className="form-select form-select-sm"
+                              value={exchangeProductId}
+                              onChange={(e) => setExchangeProductId(e.target.value)}
+                            >
+                              {siblingColorProducts.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.color || p.title}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                        <div className={siblingColorProducts.length > 1 ? "col-12 col-sm-6" : "col-12"}>
+                          <label className="form-label fw-semibold mb-1" htmlFor="retSize">
+                            Preferred Exchange Size *
+                          </label>
+                          {exchangeTargetProduct?.sizes && Object.keys(exchangeTargetProduct.sizes).length > 0 ? (
+                            <select
+                              id="retSize"
+                              className="form-select form-select-sm"
+                              value={exchangeSize}
+                              onChange={(e) => setExchangeSize(e.target.value)}
+                            >
+                              {Object.entries(exchangeTargetProduct.sizes).map(([sz, qty]) => (
+                                <option key={sz} value={sz} disabled={Number(qty) <= 0}>
+                                  {sz} {Number(qty) <= 0 ? "(Out of stock)" : `(${qty} available)`}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              id="retSize"
+                              type="text"
+                              className="form-control form-control-sm"
+                              placeholder="e.g., L, 32"
+                              value={exchangeSize}
+                              onChange={(e) => setExchangeSize(e.target.value)}
+                              required
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="form-label fw-semibold" htmlFor="retReason">Reason *</label>
+                    <select
+                      id="retReason"
+                      className="form-select form-select-sm"
+                      value={returnReason}
+                      onChange={(e) => setReturnReason(e.target.value)}
+                    >
+                      {RETURN_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="form-label fw-semibold" htmlFor="retNotes">Additional Notes (Optional)</label>
+                    <textarea
+                      id="retNotes"
+                      rows="2"
+                      className="form-control form-control-sm"
+                      placeholder="Any details that help our team process your request faster..."
+                      value={returnNotes}
+                      onChange={(e) => setReturnNotes(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="d-flex justify-content-end gap-2 pt-2 border-top">
+                    <button
+                      type="button"
+                      className="btn btn-brand-outline btn-sm"
+                      onClick={() => setReturnModalOrder(null)}
+                      disabled={returnSubmitting}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn btn-brand-dark btn-sm px-4"
+                      disabled={returnSubmitting}
+                    >
+                      {returnSubmitting ? "Submitting..." : "Submit Request"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function StoreAccountPage() {
+      const { StoreLayout, StoreErrorBoundary } = window.StoreComponents;
+      return (
+        <StoreErrorBoundary>
+          <StoreLayout pageTitle="My Account">
+            <AccountWorkspace />
+          </StoreLayout>
+        </StoreErrorBoundary>
+      );
+    }
+
+    window.__ACCOUNT_MOUNTED__ = true;
+    ReactDOM.createRoot(document.getElementById("root")).render(<StoreAccountPage />);
+  </script>
+</body>
+</html>
