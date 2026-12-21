@@ -51,7 +51,6 @@
       font-weight: 700;
     }
 
-    /* Order Details Modal Large */
     .order-modal-card {
       width: 100%;
       max-width: 860px;
@@ -69,7 +68,6 @@
       padding: 1.5rem;
     }
 
-    /* Printable Invoice Sheet */
     .invoice-paper {
       background: #FFFFFF;
       color: #1C1B19;
@@ -121,18 +119,113 @@
   </style>
 </head>
 <body class="admin-body">
-  <div id="root"></div>
+  <div id="root">
+    <div class="admin-auth-screen" id="boot-loader">
+      <div class="admin-spinner-ring mb-3"></div>
+      <h5 class="mb-1">Loading Orders</h5>
+      <p class="text-secondary small mb-0">Initializing Admin Studio & Firebase...</p>
+    </div>
+  </div>
 
-  <script type="module" src="../shared/bootstrap.js"></script>
+  <!-- Global Boot Error Catcher (prevents silent blank screen) -->
+  <script>
+    (function () {
+      function showBootError(title, detail) {
+        var root = document.getElementById("root");
+        if (!root) return;
+        root.innerHTML =
+          '<div class="container py-5" style="max-width:640px;">' +
+            '<div class="editorial-card p-4 border-danger">' +
+              '<h5 class="text-danger mb-2"><i class="bi bi-exclamation-octagon-fill me-2"></i>' + title + '</h5>' +
+              '<pre class="bg-light p-3 rounded small mb-3" style="white-space:pre-wrap;word-break:break-word;">' + detail + '</pre>' +
+              '<p class="small text-secondary mb-3">Check that <code>shared/bootstrap.js</code> and <code>shared/services/orderService.js</code> are uploaded to GitHub, then do a hard refresh (Ctrl+Shift+R).</p>' +
+              '<button class="btn btn-brand-dark btn-sm" onclick="window.location.reload()">Reload Page</button>' +
+            '</div>' +
+          '</div>';
+      }
+
+      window.addEventListener("error", function (e) {
+        if (!window.__ORDERS_MOUNTED__) {
+          showBootError("Orders Page Failed to Load", (e.message || "Unknown script error") + (e.filename ? "\nFile: " + e.filename + ":" + e.lineno : ""));
+        }
+      });
+
+      window.addEventListener("unhandledrejection", function (e) {
+        if (!window.__ORDERS_MOUNTED__) {
+          var reason = e.reason && (e.reason.stack || e.reason.message) ? (e.reason.stack || e.reason.message) : String(e.reason);
+          showBootError("Module Load Error", reason);
+        }
+      });
+    })();
+  </script>
+
+  <!-- Cache-busted Shared Firebase & Services ES Module Bridge -->
+  <script type="module" src="../shared/bootstrap.js?v=5"></script>
+
+  <!-- Self-healing fallback: ensure orderService is attached even if bootstrap.js was cached -->
+  <script type="module">
+    import * as orderService from "../shared/services/orderService.js?v=5";
+
+    function attachOrdersService() {
+      if (window.AppCore && window.AppCore.services && !window.AppCore.services.orders) {
+        window.AppCore.services.orders = orderService;
+      }
+      window.__ORDER_SERVICE_FALLBACK__ = orderService;
+    }
+
+    attachOrdersService();
+    window.addEventListener("appcore:ready", attachOrdersService);
+  </script>
+
+  <!-- React 18 & Babel Standalone via CDN -->
   <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
-  <script type="text/babel" src="./components/AdminLayout.jsx"></script>
+  <script type="text/babel" src="./components/AdminLayout.jsx?v=5"></script>
 
   <script type="text/babel">
     const { useState, useEffect, useMemo } = React;
 
     const STATUS_TABS = ["All", "Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"];
+
+    // React Error Boundary to guarantee visible diagnostics instead of a blank screen
+    class PageErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { error: null };
+      }
+      static getDerivedStateFromError(error) {
+        return { error };
+      }
+      componentDidCatch(error, info) {
+        console.error("Orders page runtime error:", error, info);
+      }
+      render() {
+        if (this.state.error) {
+          return (
+            <div className="container py-5" style={{ maxWidth: 640 }}>
+              <div className="editorial-card p-4 border-danger">
+                <h5 className="text-danger mb-2">
+                  <i className="bi bi-exclamation-octagon-fill me-2" />
+                  Runtime Error on Orders Page
+                </h5>
+                <pre className="bg-light p-3 rounded small mb-3" style={{ whiteSpace: "pre-wrap" }}>
+                  {this.state.error.message || String(this.state.error)}
+                </pre>
+                <button
+                  type="button"
+                  className="btn btn-brand-dark btn-sm"
+                  onClick={() => window.location.reload()}
+                >
+                  Reload Page
+                </button>
+              </div>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
 
     function getStatusPillClass(status) {
       switch (status) {
@@ -158,7 +251,6 @@
 
       return (
         <div className="invoice-paper">
-          {/* Header */}
           <div className="invoice-brand-bar d-flex flex-wrap justify-content-between align-items-start gap-3">
             <div className="d-flex align-items-center gap-3">
               {safeLogo && (
@@ -200,7 +292,6 @@
             </div>
           </div>
 
-          {/* Customer & Payment Metadata */}
           <div className="row g-3 mb-4">
             <div className="col-6">
               <div className="text-uppercase fw-semibold text-secondary mb-1" style={{ fontSize: "0.7rem", letterSpacing: "0.08em" }}>
@@ -248,7 +339,6 @@
             </div>
           </div>
 
-          {/* Itemized Table */}
           <table className="table table-bordered table-sm align-middle mb-3">
             <thead className="table-light">
               <tr>
@@ -282,7 +372,6 @@
             </tbody>
           </table>
 
-          {/* Totals */}
           <div className="row justify-content-end">
             <div className="col-7 col-sm-5">
               <div className="d-flex justify-content-between py-1 border-bottom">
@@ -310,7 +399,6 @@
             </div>
           </div>
 
-          {/* Footer Note */}
           <div className="mt-4 pt-3 border-top text-center text-secondary small">
             Thank you for shopping with <strong>{storeSettings?.storeName || "us"}</strong>!
             {storeSettings?.whatsappNumber && (
@@ -336,13 +424,14 @@
         buildAdminStatusWhatsAppUrl
       } = core.utils;
 
+      // Use AppCore.services.orders or the self-healing module fallback
+      const ordersApi = core.services.orders || window.__ORDER_SERVICE_FALLBACK__;
       const currencySymbol = storeSettings?.currencySymbol || "₹";
 
       const [orders, setOrders] = useState([]);
       const [loading, setLoading] = useState(true);
       const [errorMsg, setErrorMsg] = useState("");
 
-      // URL-initialized Filters
       const [statusTab, setStatusTab] = useState(() => {
         const s = getQueryParam("status");
         return STATUS_TABS.includes(s) ? s : "All";
@@ -351,18 +440,22 @@
       const [urlCustomerFilter, setUrlCustomerFilter] = useState(() => getQueryParam("customer"));
       const [urlPhoneFilter, setUrlPhoneFilter] = useState(() => getQueryParam("phone"));
 
-      // Active Modals
       const [selectedOrderId, setSelectedOrderId] = useState(null);
       const [invoiceOrder, setInvoiceOrder] = useState(null);
       const [cancelReason, setCancelReason] = useState("");
       const [showCancelPrompt, setShowCancelPrompt] = useState(false);
-
-      // In-flight Action Guards (prevent duplicate clicks / double restocking)
       const [busyOrderId, setBusyOrderId] = useState(null);
 
-      // Live Orders Subscription
       useEffect(() => {
-        const unsubscribe = core.services.orders.subscribeAllOrders(
+        if (!ordersApi || typeof ordersApi.subscribeAllOrders !== "function") {
+          setLoading(false);
+          setErrorMsg(
+            "orderService.js could not be loaded. Verify that shared/services/orderService.js and the updated shared/bootstrap.js are uploaded."
+          );
+          return;
+        }
+
+        const unsubscribe = ordersApi.subscribeAllOrders(
           (list) => {
             setOrders(list);
             setLoading(false);
@@ -371,20 +464,18 @@
           (err) => {
             console.error("Orders listener error:", err);
             setLoading(false);
-            setErrorMsg("Unable to sync orders from Firestore. Check your connection and admin rules.");
+            setErrorMsg("Unable to sync orders from Firestore. Check your connection and admin security rules.");
             showToast("Failed to sync orders.", "error");
           }
         );
         return () => unsubscribe();
-      }, [core, showToast]);
+      }, [ordersApi, showToast]);
 
-      // Keep selectedOrder synced in real time whenever Firestore updates
       const selectedOrder = useMemo(() => {
         if (!selectedOrderId) return null;
         return orders.find((o) => o.id === selectedOrderId) || null;
       }, [orders, selectedOrderId]);
 
-      // Escape key closes modals
       useEffect(() => {
         const onKeyDown = (e) => {
           if (e.key !== "Escape") return;
@@ -396,7 +487,6 @@
         return () => window.removeEventListener("keydown", onKeyDown);
       }, [invoiceOrder, showCancelPrompt, selectedOrderId]);
 
-      // Live KPI & Tab Counters
       const summary = useMemo(() => {
         const counts = {
           All: orders.length,
@@ -425,7 +515,6 @@
         return { counts, activeOrders, activeRevenue, unverifiedUpi };
       }, [orders]);
 
-      // Combined Tab + Search + URL Filters
       const filteredOrders = useMemo(() => {
         const term = search.trim().toLowerCase();
         const phoneNormFilter = urlPhoneFilter ? normalizeIndianPhone(urlPhoneFilter) : "";
@@ -473,7 +562,6 @@
         setSearch("");
         setUrlCustomerFilter("");
         setUrlPhoneFilter("");
-        // Remove query params cleanly without page reload
         window.history.replaceState({}, "", window.location.pathname);
       };
 
@@ -496,7 +584,7 @@
       };
 
       const handleStatusChange = async (order, nextStatus) => {
-        if (busyOrderId || !nextStatus || nextStatus === order.status) return;
+        if (!ordersApi || busyOrderId || !nextStatus || nextStatus === order.status) return;
 
         if (nextStatus === "Cancelled") {
           setSelectedOrderId(order.id);
@@ -507,7 +595,7 @@
 
         setBusyOrderId(order.id);
         try {
-          await core.services.orders.updateOrderStatus(order.id, nextStatus, order);
+          await ordersApi.updateOrderStatus(order.id, nextStatus, order);
           showToast(`Order ${order.orderId || order.id} updated to ${nextStatus}.`, "success");
         } catch (err) {
           console.error("Status update error:", err);
@@ -518,13 +606,13 @@
       };
 
       const handleTogglePaymentVerified = async (order) => {
-        if (busyOrderId) return;
+        if (!ordersApi || busyOrderId) return;
         const nextVal = !order.paymentVerified;
 
         const ok = await confirmAction({
           title: nextVal ? "Confirm UPI Payment Received?" : "Mark UPI Payment Unverified?",
           message: nextVal
-            ? `Confirm that you actually verified ${formatCurrency(order.total, currencySymbol)} received in your bank/UPI app for UTR "${order.upiTransactionId || "N/A"}".`
+            ? `Confirm that you verified ${formatCurrency(order.total, currencySymbol)} received in your bank/UPI app for UTR "${order.upiTransactionId || "N/A"}".`
             : `Reset payment status for ${order.orderId || order.id} back to Pending Verification?`,
           confirmText: nextVal ? "Mark Payment Verified" : "Mark Unverified",
           variant: nextVal ? "gold" : "crimson"
@@ -533,7 +621,7 @@
 
         setBusyOrderId(order.id);
         try {
-          await core.services.orders.setOrderPaymentVerified(order.id, nextVal, order);
+          await ordersApi.setOrderPaymentVerified(order.id, nextVal, order);
           showToast(
             nextVal ? "UPI payment marked as verified." : "Payment verification reset to pending.",
             "success"
@@ -546,11 +634,11 @@
       };
 
       const handleToggleWhatsappConfirmed = async (order) => {
-        if (busyOrderId) return;
+        if (!ordersApi || busyOrderId) return;
         const nextVal = !order.whatsappConfirmed;
         setBusyOrderId(order.id);
         try {
-          await core.services.orders.setOrderWhatsappConfirmed(order.id, nextVal, order);
+          await ordersApi.setOrderWhatsappConfirmed(order.id, nextVal, order);
           showToast(
             nextVal ? "Marked as WhatsApp confirmed." : "Unmarked WhatsApp confirmation.",
             "success"
@@ -564,7 +652,7 @@
 
       const handleConfirmCancelAndRestock = async (e) => {
         e.preventDefault();
-        if (!selectedOrder || busyOrderId) return;
+        if (!ordersApi || !selectedOrder || busyOrderId) return;
 
         if (selectedOrder.status === "Cancelled" || selectedOrder.restocked) {
           showToast("This order is already cancelled and restocked.", "warning");
@@ -582,7 +670,7 @@
 
         setBusyOrderId(selectedOrder.id);
         try {
-          const result = await core.services.orders.cancelOrderAndRestockAtomic(
+          const result = await ordersApi.cancelOrderAndRestockAtomic(
             selectedOrder.id,
             cancelReason
           );
@@ -606,15 +694,10 @@
         }
       };
 
-      const openInvoice = (order) => {
-        setInvoiceOrder(order);
-      };
-
       const hasUrlFilters = Boolean(urlCustomerFilter || urlPhoneFilter);
 
       return (
         <div>
-          {/* Main Screen Workspace (Hidden when printing invoice) */}
           <div className={`d-flex flex-column gap-4 ${invoiceOrder ? "orders-main-view" : ""}`}>
             {errorMsg && (
               <div className="alert alert-danger d-flex align-items-center gap-2 mb-0" role="alert">
@@ -626,11 +709,7 @@
             {/* 4 Order KPI Cards */}
             <section className="row g-3" aria-label="Order KPIs">
               <div className="col-6 col-xl-3">
-                <div
-                  className="kpi-card"
-                  style={{ cursor: "pointer" }}
-                  onClick={() => setStatusTab("Pending")}
-                >
+                <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => setStatusTab("Pending")}>
                   <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
                     <span className="kpi-label">Pending Confirmation</span>
                     <div className={`kpi-icon-box ${summary.counts.Pending > 0 ? "kpi-gold" : ""}`}>
@@ -647,11 +726,7 @@
               </div>
 
               <div className="col-6 col-xl-3">
-                <div
-                  className="kpi-card"
-                  style={{ cursor: "pointer" }}
-                  onClick={() => setStatusTab("All")}
-                >
+                <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => setStatusTab("All")}>
                   <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
                     <span className="kpi-label">Active Orders</span>
                     <div className="kpi-icon-box">
@@ -666,11 +741,7 @@
               </div>
 
               <div className="col-6 col-xl-3">
-                <div
-                  className="kpi-card"
-                  style={{ cursor: "pointer" }}
-                  onClick={() => setStatusTab("Delivered")}
-                >
+                <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => setStatusTab("Delivered")}>
                   <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
                     <span className="kpi-label">Delivered Orders</span>
                     <div className="kpi-icon-box">
@@ -959,7 +1030,7 @@
                                   type="button"
                                   className="btn btn-outline-secondary"
                                   title="Print Invoice"
-                                  onClick={() => openInvoice(order)}
+                                  onClick={() => setInvoiceOrder(order)}
                                 >
                                   <i className="bi bi-printer" />
                                 </button>
@@ -1006,9 +1077,7 @@
             </section>
           </div>
 
-          {/* =========================================================
-              ORDER DETAILS MODAL
-              ========================================================= */}
+          {/* ORDER DETAILS MODAL */}
           {selectedOrder && !invoiceOrder && (
             <div
               className="admin-modal-backdrop non-invoice-modal"
@@ -1023,7 +1092,6 @@
               }}
             >
               <div className="order-modal-card" onClick={(e) => e.stopPropagation()}>
-                {/* Modal Header */}
                 <div className="px-4 py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 bg-light">
                   <div>
                     <div className="d-flex align-items-center gap-2 flex-wrap">
@@ -1057,9 +1125,7 @@
                   />
                 </div>
 
-                {/* Modal Body */}
                 <div className="order-modal-body d-flex flex-column gap-4">
-                  {/* Quick Action Toolbar */}
                   <div className="p-3 rounded border d-flex flex-wrap align-items-center justify-content-between gap-3" style={{ background: "var(--bg-main)" }}>
                     <div className="d-flex flex-wrap align-items-center gap-2">
                       <label htmlFor="modalStatusSelect" className="small fw-semibold mb-0">
@@ -1100,14 +1166,13 @@
                       <button
                         type="button"
                         className="btn btn-brand-dark btn-sm"
-                        onClick={() => openInvoice(selectedOrder)}
+                        onClick={() => setInvoiceOrder(selectedOrder)}
                       >
                         <i className="bi bi-printer me-1" /> Print Invoice
                       </button>
                     </div>
                   </div>
 
-                  {/* Status-Specific WhatsApp Message Strip */}
                   <div className="d-flex flex-wrap align-items-center gap-2">
                     <span className="small fw-semibold text-secondary me-1">
                       <i className="bi bi-whatsapp text-success me-1" /> Send WhatsApp Update:
@@ -1127,7 +1192,6 @@
                     ))}
                   </div>
 
-                  {/* Customer, Shipping & Payment Grid */}
                   <div className="row g-3">
                     <div className="col-12 col-md-6">
                       <div className="border rounded p-3 h-100 small">
@@ -1234,7 +1298,6 @@
                     </div>
                   </div>
 
-                  {/* Itemized Products */}
                   <div>
                     <h6 className="fw-semibold mb-2">
                       Itemized Products ({(selectedOrder.items || []).length})
@@ -1296,7 +1359,6 @@
                     </div>
                   </div>
 
-                  {/* Financial Totals */}
                   <div className="row justify-content-end">
                     <div className="col-12 col-sm-6 col-md-5 small">
                       <div className="d-flex justify-content-between py-1 border-bottom">
@@ -1333,7 +1395,6 @@
                     </div>
                   </div>
 
-                  {/* Cancellation Info or Atomic Cancel & Restock Panel */}
                   {selectedOrder.status === "Cancelled" || selectedOrder.restocked ? (
                     <div className="alert alert-secondary small mb-0 d-flex align-items-start gap-2">
                       <i className="bi bi-lock-fill mt-1" />
@@ -1398,7 +1459,6 @@
                   ) : null}
                 </div>
 
-                {/* Modal Footer */}
                 <div className="px-4 py-3 bg-light border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
                   <button
                     type="button"
@@ -1432,9 +1492,7 @@
             </div>
           )}
 
-          {/* =========================================================
-              PRINTABLE INVOICE MODAL
-              ========================================================= */}
+          {/* PRINTABLE INVOICE MODAL */}
           {invoiceOrder && (
             <div
               className="admin-modal-backdrop invoice-modal-backdrop"
@@ -1483,14 +1541,33 @@
     }
 
     function AdminOrdersPage() {
+      if (!window.AdminComponents || !window.AdminComponents.AdminLayout) {
+        return (
+          <div className="container py-5" style={{ maxWidth: 640 }}>
+            <div className="editorial-card p-4 border-danger">
+              <h5 className="text-danger mb-2">AdminLayout Failed to Load</h5>
+              <p className="small text-secondary mb-3">
+                Could not find <code>window.AdminComponents.AdminLayout</code>. Verify that <code>admin/components/AdminLayout.jsx</code> exists in your repository.
+              </p>
+              <button className="btn btn-brand-dark btn-sm" onClick={() => window.location.reload()}>
+                Reload
+              </button>
+            </div>
+          </div>
+        );
+      }
+
       const { AdminLayout } = window.AdminComponents;
       return (
-        <AdminLayout activePage="orders" pageTitle="Orders">
-          <OrdersWorkspace />
-        </AdminLayout>
+        <PageErrorBoundary>
+          <AdminLayout activePage="orders" pageTitle="Orders">
+            <OrdersWorkspace />
+          </AdminLayout>
+        </PageErrorBoundary>
       );
     }
 
+    window.__ORDERS_MOUNTED__ = true;
     ReactDOM.createRoot(document.getElementById("root")).render(<AdminOrdersPage />);
   </script>
 </body>
