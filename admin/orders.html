@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orders | Admin Studio</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="../shared/styles/tokens.css" rel="stylesheet" />
+  <link href="./styles/admin.css" rel="stylesheet" />
+  <style>
+    .order-tab-btn {
+      white-space: nowrap;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      padding: 0.42rem 0.9rem;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: all var(--transition-fast);
+    }
+    .order-tab-btn:hover {
+      border-color: var(--bg-sidebar);
+    }
+    .order-tab-btn.active {
+      background: var(--bg-sidebar);
+      color: var(--text-inverse);
+      border-color: var(--bg-sidebar);
+    }
+    .order-tab-btn .tab-count {
+      font-size: 0.7rem;
+      padding: 0.1rem 0.42rem;
+      border-radius: 999px;
+      background: rgba(24, 23, 21, 0.08);
+    }
+    .order-tab-btn.active .tab-count {
+      background: rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+    }
+    .order-tab-btn .tab-count.gold-alert {
+      background: var(--accent-gold);
+      color: #181715;
+      font-weight: 700;
+    }
+
+    /* Order Details Modal Large */
+    .order-modal-card {
+      width: 100%;
+      max-width: 860px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .order-modal-body {
+      overflow-y: auto;
+      padding: 1.5rem;
+    }
+
+    /* Printable Invoice Sheet */
+    .invoice-paper {
+      background: #FFFFFF;
+      color: #1C1B19;
+      padding: 2rem;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      font-size: 0.87rem;
+    }
+    .invoice-brand-bar {
+      border-bottom: 2px solid #181715;
+      padding-bottom: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    @media print {
+      body.admin-body {
+        background: #FFFFFF !important;
+      }
+      .orders-main-view,
+      .admin-modal-backdrop.non-invoice-modal {
+        display: none !important;
+      }
+      .invoice-modal-backdrop {
+        position: static !important;
+        background: none !important;
+        backdrop-filter: none !important;
+        padding: 0 !important;
+        display: block !important;
+      }
+      .invoice-modal-card {
+        max-width: 100% !important;
+        max-height: none !important;
+        box-shadow: none !important;
+        border: none !important;
+        overflow: visible !important;
+      }
+      .invoice-modal-body {
+        overflow: visible !important;
+        padding: 0 !important;
+      }
+      .invoice-paper {
+        border: none !important;
+        padding: 0 !important;
+      }
+      @page {
+        margin: 12mm;
+      }
+    }
+  </style>
+</head>
+<body class="admin-body">
+  <div id="root"></div>
+
+  <script type="module" src="../shared/bootstrap.js"></script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+  <script type="text/babel" src="./components/AdminLayout.jsx"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const STATUS_TABS = ["All", "Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"];
+
+    function getStatusPillClass(status) {
+      switch (status) {
+        case "Pending": return "status-pending";
+        case "Confirmed": return "status-confirmed";
+        case "Shipped": return "status-shipped";
+        case "Delivered": return "status-delivered";
+        case "Cancelled": return "status-cancelled";
+        default: return "status-pending";
+      }
+    }
+
+    function formatAddressInline(addr = {}) {
+      return [addr.street, addr.landmark, addr.city, addr.state, addr.pinCode]
+        .filter(Boolean)
+        .join(", ");
+    }
+
+    function InvoiceSheet({ order, storeSettings, utils }) {
+      const symbol = storeSettings?.currencySymbol || "₹";
+      const safeLogo = utils.sanitizeUrl(storeSettings?.logoUrl || "");
+      const addr = order.address || {};
+
+      return (
+        <div className="invoice-paper">
+          {/* Header */}
+          <div className="invoice-brand-bar d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div className="d-flex align-items-center gap-3">
+              {safeLogo && (
+                <img
+                  src={safeLogo}
+                  alt={storeSettings?.storeName || "Store"}
+                  style={{ height: 48, maxWidth: 140, objectFit: "contain" }}
+                />
+              )}
+              <div>
+                <h2 className="h4 mb-0 fw-bold">{storeSettings?.storeName || "Store Invoice"}</h2>
+                {storeSettings?.tagline && (
+                  <div className="text-secondary small">{storeSettings.tagline}</div>
+                )}
+                <div className="text-secondary mt-1" style={{ fontSize: "0.78rem" }}>
+                  {[
+                    storeSettings?.storeAddress,
+                    storeSettings?.contactPhone,
+                    storeSettings?.contactEmail
+                  ].filter(Boolean).join(" • ")}
+                </div>
+              </div>
+            </div>
+
+            <div className="text-sm-end">
+              <div
+                className="text-uppercase fw-bold"
+                style={{ fontSize: "0.72rem", letterSpacing: "0.14em", color: "#9A6F00" }}
+              >
+                Order Invoice
+              </div>
+              <div className="fs-5 fw-bold font-monospace">{order.orderId || order.id}</div>
+              <div className="text-secondary small">
+                Date: {utils.formatDateTime(order.createdAt)}
+              </div>
+              <div className="mt-1">
+                <span className="badge text-bg-dark">{order.status || "Pending"}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Customer & Payment Metadata */}
+          <div className="row g-3 mb-4">
+            <div className="col-6">
+              <div className="text-uppercase fw-semibold text-secondary mb-1" style={{ fontSize: "0.7rem", letterSpacing: "0.08em" }}>
+                Bill & Ship To
+              </div>
+              <div className="fw-bold">{order.customerName}</div>
+              <div>{order.phone}</div>
+              {order.whatsappNumber && order.whatsappNumber !== order.phone && (
+                <div className="text-secondary small">WhatsApp: {order.whatsappNumber}</div>
+              )}
+              <div className="mt-1 text-secondary">
+                {addr.street}
+                {addr.landmark ? `, ${addr.landmark}` : ""}
+                <br />
+                {[addr.city, addr.state].filter(Boolean).join(", ")}
+                {addr.pinCode ? ` - ${addr.pinCode}` : ""}
+              </div>
+            </div>
+
+            <div className="col-6 text-end">
+              <div className="text-uppercase fw-semibold text-secondary mb-1" style={{ fontSize: "0.7rem", letterSpacing: "0.08em" }}>
+                Payment Summary
+              </div>
+              <div className="fw-bold">
+                Method: {order.paymentMethod === "UPI" ? "Manual UPI" : "Cash on Delivery (COD)"}
+              </div>
+              {order.paymentMethod === "UPI" && (
+                <>
+                  <div className="small font-monospace">
+                    UTR: {order.upiTransactionId || "Not provided"}
+                  </div>
+                  <div className={`small fw-semibold ${order.paymentVerified ? "text-success" : "text-warning-emphasis"}`}>
+                    {order.paymentVerified ? "Payment Verified" : "Pending Verification"}
+                  </div>
+                </>
+              )}
+              {order.couponCode && (
+                <div className="small text-secondary mt-1">
+                  Coupon Applied: <strong className="font-monospace">{order.couponCode}</strong>
+                </div>
+              )}
+              <div className="small text-secondary mt-1">
+                Account: {order.customerId === "GUEST" ? "Guest Checkout" : "Registered Customer"}
+              </div>
+            </div>
+          </div>
+
+          {/* Itemized Table */}
+          <table className="table table-bordered table-sm align-middle mb-3">
+            <thead className="table-light">
+              <tr>
+                <th style={{ width: 38 }} className="text-center">#</th>
+                <th>Product</th>
+                <th>Colour</th>
+                <th className="text-center">Size</th>
+                <th className="text-center">Qty</th>
+                <th className="text-end">Unit Price</th>
+                <th className="text-end">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(order.items || []).map((item, idx) => {
+                const qty = Number(item.quantity) || 0;
+                const price = Number(item.price) || 0;
+                return (
+                  <tr key={`${item.productId || idx}-${item.size}`}>
+                    <td className="text-center">{idx + 1}</td>
+                    <td className="fw-medium">{item.title}</td>
+                    <td>{item.color || "—"}</td>
+                    <td className="text-center">{item.size}</td>
+                    <td className="text-center">{qty}</td>
+                    <td className="text-end">{utils.formatCurrency(price, symbol)}</td>
+                    <td className="text-end fw-semibold">
+                      {utils.formatCurrency(price * qty, symbol)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          {/* Totals */}
+          <div className="row justify-content-end">
+            <div className="col-7 col-sm-5">
+              <div className="d-flex justify-content-between py-1 border-bottom">
+                <span className="text-secondary">Subtotal</span>
+                <span>{utils.formatCurrency(order.subtotal, symbol)}</span>
+              </div>
+              {Number(order.discountAmount) > 0 && (
+                <div className="d-flex justify-content-between py-1 border-bottom text-danger">
+                  <span>Discount {order.couponCode ? `(${order.couponCode})` : ""}</span>
+                  <span>-{utils.formatCurrency(order.discountAmount, symbol)}</span>
+                </div>
+              )}
+              <div className="d-flex justify-content-between py-1 border-bottom">
+                <span className="text-secondary">Shipping</span>
+                <span>
+                  {Number(order.shippingFee) === 0
+                    ? "FREE"
+                    : utils.formatCurrency(order.shippingFee, symbol)}
+                </span>
+              </div>
+              <div className="d-flex justify-content-between py-2 fw-bold fs-6 border-bottom border-dark">
+                <span>Grand Total</span>
+                <span>{utils.formatCurrency(order.total, symbol)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer Note */}
+          <div className="mt-4 pt-3 border-top text-center text-secondary small">
+            Thank you for shopping with <strong>{storeSettings?.storeName || "us"}</strong>!
+            {storeSettings?.whatsappNumber && (
+              <span> Support / Exchanges via WhatsApp: {storeSettings.whatsappNumber}</span>
+            )}
+            <div className="mt-1" style={{ fontSize: "0.72rem" }}>
+              Computer-generated order invoice • Printed {new Date().toLocaleString("en-IN")}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function OrdersWorkspace() {
+      const { core, storeSettings, showToast, confirmAction } = window.AdminComponents.useAdminUI();
+      const { AdminSkeleton, AdminEmptyState } = window.AdminComponents;
+      const {
+        formatCurrency,
+        formatDateTime,
+        normalizeIndianPhone,
+        sanitizeUrl,
+        getQueryParam,
+        buildAdminStatusWhatsAppUrl
+      } = core.utils;
+
+      const currencySymbol = storeSettings?.currencySymbol || "₹";
+
+      const [orders, setOrders] = useState([]);
+      const [loading, setLoading] = useState(true);
+      const [errorMsg, setErrorMsg] = useState("");
+
+      // URL-initialized Filters
+      const [statusTab, setStatusTab] = useState(() => {
+        const s = getQueryParam("status");
+        return STATUS_TABS.includes(s) ? s : "All";
+      });
+      const [search, setSearch] = useState(() => getQueryParam("search"));
+      const [urlCustomerFilter, setUrlCustomerFilter] = useState(() => getQueryParam("customer"));
+      const [urlPhoneFilter, setUrlPhoneFilter] = useState(() => getQueryParam("phone"));
+
+      // Active Modals
+      const [selectedOrderId, setSelectedOrderId] = useState(null);
+      const [invoiceOrder, setInvoiceOrder] = useState(null);
+      const [cancelReason, setCancelReason] = useState("");
+      const [showCancelPrompt, setShowCancelPrompt] = useState(false);
+
+      // In-flight Action Guards (prevent duplicate clicks / double restocking)
+      const [busyOrderId, setBusyOrderId] = useState(null);
+
+      // Live Orders Subscription
+      useEffect(() => {
+        const unsubscribe = core.services.orders.subscribeAllOrders(
+          (list) => {
+            setOrders(list);
+            setLoading(false);
+            setErrorMsg("");
+          },
+          (err) => {
+            console.error("Orders listener error:", err);
+            setLoading(false);
+            setErrorMsg("Unable to sync orders from Firestore. Check your connection and admin rules.");
+            showToast("Failed to sync orders.", "error");
+          }
+        );
+        return () => unsubscribe();
+      }, [core, showToast]);
+
+      // Keep selectedOrder synced in real time whenever Firestore updates
+      const selectedOrder = useMemo(() => {
+        if (!selectedOrderId) return null;
+        return orders.find((o) => o.id === selectedOrderId) || null;
+      }, [orders, selectedOrderId]);
+
+      // Escape key closes modals
+      useEffect(() => {
+        const onKeyDown = (e) => {
+          if (e.key !== "Escape") return;
+          if (invoiceOrder) setInvoiceOrder(null);
+          else if (showCancelPrompt) setShowCancelPrompt(false);
+          else if (selectedOrderId) setSelectedOrderId(null);
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+      }, [invoiceOrder, showCancelPrompt, selectedOrderId]);
+
+      // Live KPI & Tab Counters
+      const summary = useMemo(() => {
+        const counts = {
+          All: orders.length,
+          Pending: 0,
+          Confirmed: 0,
+          Shipped: 0,
+          Delivered: 0,
+          Cancelled: 0
+        };
+        let activeOrders = 0;
+        let activeRevenue = 0;
+        let unverifiedUpi = 0;
+
+        orders.forEach((o) => {
+          const st = o.status || "Pending";
+          if (counts[st] !== undefined) counts[st] += 1;
+          if (st !== "Cancelled") {
+            activeOrders += 1;
+            activeRevenue += Number(o.total) || 0;
+          }
+          if (st !== "Cancelled" && o.paymentMethod === "UPI" && !o.paymentVerified) {
+            unverifiedUpi += 1;
+          }
+        });
+
+        return { counts, activeOrders, activeRevenue, unverifiedUpi };
+      }, [orders]);
+
+      // Combined Tab + Search + URL Filters
+      const filteredOrders = useMemo(() => {
+        const term = search.trim().toLowerCase();
+        const phoneNormFilter = urlPhoneFilter ? normalizeIndianPhone(urlPhoneFilter) : "";
+        const customerLower = urlCustomerFilter.trim().toLowerCase();
+
+        return orders.filter((o) => {
+          if (statusTab !== "All" && (o.status || "Pending") !== statusTab) {
+            return false;
+          }
+          if (phoneNormFilter) {
+            const orderPhoneNorm = normalizeIndianPhone(o.phone);
+            const orderWaNorm = normalizeIndianPhone(o.whatsappNumber);
+            if (orderPhoneNorm !== phoneNormFilter && orderWaNorm !== phoneNormFilter) {
+              return false;
+            }
+          }
+          if (customerLower) {
+            const matchesUid = (o.customerId || "").toLowerCase() === customerLower;
+            const matchesName = (o.customerName || "").toLowerCase().includes(customerLower);
+            if (!matchesUid && !matchesName) return false;
+          }
+          if (term) {
+            const hay = [
+              o.orderId,
+              o.id,
+              o.customerName,
+              o.phone,
+              o.whatsappNumber,
+              o.upiTransactionId,
+              o.couponCode,
+              o.address?.city,
+              o.address?.state
+            ]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase();
+            if (!hay.includes(term)) return false;
+          }
+          return true;
+        });
+      }, [orders, statusTab, search, urlCustomerFilter, urlPhoneFilter, normalizeIndianPhone]);
+
+      const clearAllFilters = () => {
+        setStatusTab("All");
+        setSearch("");
+        setUrlCustomerFilter("");
+        setUrlPhoneFilter("");
+        // Remove query params cleanly without page reload
+        window.history.replaceState({}, "", window.location.pathname);
+      };
+
+      const handleCopyText = async (text, label) => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const el = document.createElement("textarea");
+            el.value = text;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand("copy");
+            document.body.removeChild(el);
+          }
+          showToast(`Copied ${label}: ${text}`, "success");
+        } catch {
+          showToast(`Failed to copy ${label}.`, "error");
+        }
+      };
+
+      const handleStatusChange = async (order, nextStatus) => {
+        if (busyOrderId || !nextStatus || nextStatus === order.status) return;
+
+        if (nextStatus === "Cancelled") {
+          setSelectedOrderId(order.id);
+          setCancelReason("");
+          setShowCancelPrompt(true);
+          return;
+        }
+
+        setBusyOrderId(order.id);
+        try {
+          await core.services.orders.updateOrderStatus(order.id, nextStatus, order);
+          showToast(`Order ${order.orderId || order.id} updated to ${nextStatus}.`, "success");
+        } catch (err) {
+          console.error("Status update error:", err);
+          showToast(err.message || "Failed to update order status.", "error");
+        } finally {
+          setBusyOrderId(null);
+        }
+      };
+
+      const handleTogglePaymentVerified = async (order) => {
+        if (busyOrderId) return;
+        const nextVal = !order.paymentVerified;
+
+        const ok = await confirmAction({
+          title: nextVal ? "Confirm UPI Payment Received?" : "Mark UPI Payment Unverified?",
+          message: nextVal
+            ? `Confirm that you actually verified ${formatCurrency(order.total, currencySymbol)} received in your bank/UPI app for UTR "${order.upiTransactionId || "N/A"}".`
+            : `Reset payment status for ${order.orderId || order.id} back to Pending Verification?`,
+          confirmText: nextVal ? "Mark Payment Verified" : "Mark Unverified",
+          variant: nextVal ? "gold" : "crimson"
+        });
+        if (!ok) return;
+
+        setBusyOrderId(order.id);
+        try {
+          await core.services.orders.setOrderPaymentVerified(order.id, nextVal, order);
+          showToast(
+            nextVal ? "UPI payment marked as verified." : "Payment verification reset to pending.",
+            "success"
+          );
+        } catch (err) {
+          showToast(err.message || "Failed to update payment verification.", "error");
+        } finally {
+          setBusyOrderId(null);
+        }
+      };
+
+      const handleToggleWhatsappConfirmed = async (order) => {
+        if (busyOrderId) return;
+        const nextVal = !order.whatsappConfirmed;
+        setBusyOrderId(order.id);
+        try {
+          await core.services.orders.setOrderWhatsappConfirmed(order.id, nextVal, order);
+          showToast(
+            nextVal ? "Marked as WhatsApp confirmed." : "Unmarked WhatsApp confirmation.",
+            "success"
+          );
+        } catch (err) {
+          showToast(err.message || "Failed to update WhatsApp confirmation.", "error");
+        } finally {
+          setBusyOrderId(null);
+        }
+      };
+
+      const handleConfirmCancelAndRestock = async (e) => {
+        e.preventDefault();
+        if (!selectedOrder || busyOrderId) return;
+
+        if (selectedOrder.status === "Cancelled" || selectedOrder.restocked) {
+          showToast("This order is already cancelled and restocked.", "warning");
+          setShowCancelPrompt(false);
+          return;
+        }
+
+        const ok = await confirmAction({
+          title: "Cancel Order & Restore Stock Once?",
+          message: `This will permanently cancel ${selectedOrder.orderId || selectedOrder.id}, restore size-level stock once for existing products, log movements in inventory_logs, and lock cancellation controls.`,
+          confirmText: "Cancel & Restock Now",
+          variant: "crimson"
+        });
+        if (!ok) return;
+
+        setBusyOrderId(selectedOrder.id);
+        try {
+          const result = await core.services.orders.cancelOrderAndRestockAtomic(
+            selectedOrder.id,
+            cancelReason
+          );
+          const units = result.restoredItems.reduce((sum, i) => sum + i.quantity, 0);
+          const skippedMsg =
+            result.skippedItems.length > 0
+              ? ` (${result.skippedItems.length} deleted/missing item(s) skipped)`
+              : "";
+          showToast(
+            `Order cancelled. Restored ${units} unit(s) across ${result.restoredItems.length} line item(s)${skippedMsg}.`,
+            "success",
+            5200
+          );
+          setShowCancelPrompt(false);
+          setCancelReason("");
+        } catch (err) {
+          console.error("Cancel & restock error:", err);
+          showToast(err.message || "Failed to cancel and restock order.", "error");
+        } finally {
+          setBusyOrderId(null);
+        }
+      };
+
+      const openInvoice = (order) => {
+        setInvoiceOrder(order);
+      };
+
+      const hasUrlFilters = Boolean(urlCustomerFilter || urlPhoneFilter);
+
+      return (
+        <div>
+          {/* Main Screen Workspace (Hidden when printing invoice) */}
+          <div className={`d-flex flex-column gap-4 ${invoiceOrder ? "orders-main-view" : ""}`}>
+            {errorMsg && (
+              <div className="alert alert-danger d-flex align-items-center gap-2 mb-0" role="alert">
+                <i className="bi bi-exclamation-octagon-fill" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {/* 4 Order KPI Cards */}
+            <section className="row g-3" aria-label="Order KPIs">
+              <div className="col-6 col-xl-3">
+                <div
+                  className="kpi-card"
+                  style={{ cursor: "pointer" }}
+                  onClick={() => setStatusTab("Pending")}
+                >
+                  <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <span className="kpi-label">Pending Confirmation</span>
+                    <div className={`kpi-icon-box ${summary.counts.Pending > 0 ? "kpi-gold" : ""}`}>
+                      <i className="bi bi-hourglass-split" />
+                    </div>
+                  </div>
+                  <div className="kpi-value">{summary.counts.Pending}</div>
+                  <div className="text-secondary small mt-1">
+                    {summary.unverifiedUpi > 0
+                      ? `${summary.unverifiedUpi} UPI awaiting verification`
+                      : "Needs review"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="col-6 col-xl-3">
+                <div
+                  className="kpi-card"
+                  style={{ cursor: "pointer" }}
+                  onClick={() => setStatusTab("All")}
+                >
+                  <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <span className="kpi-label">Active Orders</span>
+                    <div className="kpi-icon-box">
+                      <i className="bi bi-bag-check" />
+                    </div>
+                  </div>
+                  <div className="kpi-value">{summary.activeOrders}</div>
+                  <div className="text-secondary small mt-1">
+                    Excludes {summary.counts.Cancelled} cancelled
+                  </div>
+                </div>
+              </div>
+
+              <div className="col-6 col-xl-3">
+                <div
+                  className="kpi-card"
+                  style={{ cursor: "pointer" }}
+                  onClick={() => setStatusTab("Delivered")}
+                >
+                  <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <span className="kpi-label">Delivered Orders</span>
+                    <div className="kpi-icon-box">
+                      <i className="bi bi-box-seam" />
+                    </div>
+                  </div>
+                  <div className="kpi-value">{summary.counts.Delivered}</div>
+                  <div className="text-secondary small mt-1">Completed deliveries</div>
+                </div>
+              </div>
+
+              <div className="col-6 col-xl-3">
+                <div className="kpi-card">
+                  <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <span className="kpi-label">Active Revenue</span>
+                    <div className="kpi-icon-box kpi-gold">
+                      <i className="bi bi-currency-rupee" />
+                    </div>
+                  </div>
+                  <div className="kpi-value">
+                    {formatCurrency(summary.activeRevenue, currencySymbol)}
+                  </div>
+                  <div className="text-secondary small mt-1">Non-cancelled order value</div>
+                </div>
+              </div>
+            </section>
+
+            {/* Status Tabs + Search Bar */}
+            <section className="editorial-card p-3 d-flex flex-column gap-3">
+              <div className="d-flex align-items-center gap-2 overflow-auto pb-1">
+                {STATUS_TABS.map((tab) => {
+                  const count = summary.counts[tab] || 0;
+                  const isActive = statusTab === tab;
+                  const isGold = tab === "Pending" && count > 0 && !isActive;
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      className={`order-tab-btn ${isActive ? "active" : ""}`}
+                      onClick={() => setStatusTab(tab)}
+                    >
+                      <span>{tab}</span>
+                      <span className={`tab-count ${isGold ? "gold-alert" : ""}`}>{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div className="input-group input-group-sm flex-grow-1" style={{ maxWidth: 460 }}>
+                  <span className="input-group-text bg-white">
+                    <i className="bi bi-search text-secondary" />
+                  </span>
+                  <input
+                    type="search"
+                    className="form-control"
+                    placeholder="Search Order ID, name, phone, UPI UTR, coupon, city..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    aria-label="Search orders"
+                  />
+                </div>
+
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  {urlPhoneFilter && (
+                    <span className="badge text-bg-dark d-inline-flex align-items-center gap-1 py-2 px-2">
+                      Phone: {urlPhoneFilter}
+                      <button
+                        type="button"
+                        className="btn-close btn-close-white btn-sm ms-1"
+                        style={{ fontSize: "0.6rem" }}
+                        aria-label="Remove phone filter"
+                        onClick={() => {
+                          setUrlPhoneFilter("");
+                          window.history.replaceState({}, "", window.location.pathname);
+                        }}
+                      />
+                    </span>
+                  )}
+                  {urlCustomerFilter && (
+                    <span className="badge text-bg-dark d-inline-flex align-items-center gap-1 py-2 px-2">
+                      Customer: {urlCustomerFilter}
+                      <button
+                        type="button"
+                        className="btn-close btn-close-white btn-sm ms-1"
+                        style={{ fontSize: "0.6rem" }}
+                        aria-label="Remove customer filter"
+                        onClick={() => {
+                          setUrlCustomerFilter("");
+                          window.history.replaceState({}, "", window.location.pathname);
+                        }}
+                      />
+                    </span>
+                  )}
+                  {(search || statusTab !== "All" || hasUrlFilters) && (
+                    <button
+                      type="button"
+                      className="btn btn-link btn-sm p-0 text-decoration-none"
+                      onClick={clearAllFilters}
+                    >
+                      Clear all filters
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* Orders Table */}
+            <section className="editorial-card overflow-hidden">
+              <div className="px-4 py-3 border-bottom d-flex justify-content-between align-items-center">
+                <span className="small fw-semibold">
+                  Showing {filteredOrders.length} of {orders.length} order(s)
+                </span>
+                <span className="small text-secondary d-flex align-items-center gap-2">
+                  <span className="d-inline-block rounded-circle bg-success" style={{ width: 8, height: 8 }} />
+                  Real-time updates active
+                </span>
+              </div>
+
+              {loading ? (
+                <div className="p-4">
+                  <AdminSkeleton rows={6} height={64} />
+                </div>
+              ) : filteredOrders.length === 0 ? (
+                <div className="p-4">
+                  <AdminEmptyState
+                    icon="bi-receipt"
+                    title="No matching orders"
+                    description={
+                      orders.length === 0
+                        ? "Customer orders placed on the Storefront will appear here immediately."
+                        : "Try clearing your search term or switching to another status tab."
+                    }
+                    action={
+                      (search || statusTab !== "All" || hasUrlFilters) ? (
+                        <button
+                          type="button"
+                          className="btn btn-brand-outline btn-sm"
+                          onClick={clearAllFilters}
+                        >
+                          Clear Filters
+                        </button>
+                      ) : null
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 small">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Order ID & Date</th>
+                        <th>Customer</th>
+                        <th>Items</th>
+                        <th>Payment</th>
+                        <th className="text-end">Total</th>
+                        <th>Status</th>
+                        <th className="text-end">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredOrders.map((order) => {
+                        const isCancelled = order.status === "Cancelled" || order.restocked === true;
+                        const itemCount = (order.items || []).reduce(
+                          (acc, it) => acc + (Number(it.quantity) || 0),
+                          0
+                        );
+                        const firstThumb = sanitizeUrl(order.items?.[0]?.imageUrl || "");
+                        const waStatusTarget = order.status === "Pending" ? "Confirmed" : order.status;
+                        const waUrl = buildAdminStatusWhatsAppUrl(order, waStatusTarget, storeSettings);
+
+                        return (
+                          <tr key={order.id}>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn btn-link p-0 fw-semibold font-monospace text-decoration-underline text-dark"
+                                onClick={() => setSelectedOrderId(order.id)}
+                              >
+                                {order.orderId || order.id}
+                              </button>
+                              <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+                                {formatDateTime(order.createdAt)}
+                              </div>
+                              {order.couponCode && (
+                                <span className="badge text-bg-light border text-dark font-monospace mt-1" style={{ fontSize: "0.66rem" }}>
+                                  <i className="bi bi-ticket-perforated me-1" />
+                                  {order.couponCode}
+                                </span>
+                              )}
+                            </td>
+
+                            <td>
+                              <div className="fw-semibold">{order.customerName || "Guest"}</div>
+                              <div className="text-secondary" style={{ fontSize: "0.74rem" }}>
+                                {order.phone || "—"}
+                              </div>
+                              <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+                                {order.address?.city || "—"}
+                                {order.whatsappConfirmed && (
+                                  <span className="text-success ms-2" title="Confirmed on WhatsApp">
+                                    <i className="bi bi-whatsapp me-1" />Confirmed
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            <td>
+                              <div className="d-flex align-items-center gap-2">
+                                {firstThumb ? (
+                                  <img
+                                    src={firstThumb}
+                                    alt={order.items?.[0]?.title || "Item"}
+                                    className="rounded border flex-shrink-0"
+                                    style={{ width: 34, height: 42, objectFit: "cover" }}
+                                    loading="lazy"
+                                  />
+                                ) : (
+                                  <div
+                                    className="rounded bg-light d-flex align-items-center justify-content-center text-secondary flex-shrink-0"
+                                    style={{ width: 34, height: 42 }}
+                                  >
+                                    <i className="bi bi-bag" />
+                                  </div>
+                                )}
+                                <div>
+                                  <div className="fw-medium">
+                                    {itemCount} {itemCount === 1 ? "item" : "items"}
+                                  </div>
+                                  <div className="text-secondary text-truncate" style={{ maxWidth: 150, fontSize: "0.72rem" }}>
+                                    {order.items?.[0]?.title || ""}
+                                    {order.items?.[0]?.size ? ` (${order.items[0].size})` : ""}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+
+                            <td>
+                              <span className="badge text-bg-light border text-dark">
+                                {order.paymentMethod || "COD"}
+                              </span>
+                              {order.paymentMethod === "UPI" && (
+                                <div className="mt-1">
+                                  <span
+                                    className={`badge ${
+                                      order.paymentVerified
+                                        ? "text-bg-success"
+                                        : "text-bg-warning text-dark"
+                                    }`}
+                                    style={{ fontSize: "0.66rem" }}
+                                  >
+                                    {order.paymentVerified ? "UPI Verified" : "Pending Verify"}
+                                  </span>
+                                </div>
+                              )}
+                            </td>
+
+                            <td className="text-end fw-semibold">
+                              {formatCurrency(order.total, currencySymbol)}
+                            </td>
+
+                            <td>
+                              <div className="d-flex flex-column gap-1">
+                                <span className={`status-pill ${getStatusPillClass(order.status)}`}>
+                                  {order.status || "Pending"}
+                                </span>
+                                {order.restocked && (
+                                  <span className="text-secondary" style={{ fontSize: "0.68rem" }}>
+                                    <i className="bi bi-lock-fill me-1" />Restocked
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            <td className="text-end">
+                              <div className="btn-group btn-group-sm">
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-dark"
+                                  title="View full order details"
+                                  onClick={() => setSelectedOrderId(order.id)}
+                                >
+                                  <i className="bi bi-eye" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-secondary"
+                                  title="Print Invoice"
+                                  onClick={() => openInvoice(order)}
+                                >
+                                  <i className="bi bi-printer" />
+                                </button>
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn btn-outline-success"
+                                  title={`Send WhatsApp update (${waStatusTarget})`}
+                                >
+                                  <i className="bi bi-whatsapp" />
+                                </a>
+                                <button
+                                  type="button"
+                                  className={`btn ${order.whatsappConfirmed ? "btn-success" : "btn-outline-secondary"}`}
+                                  title={order.whatsappConfirmed ? "WhatsApp Confirmed" : "Mark WhatsApp Confirmed"}
+                                  disabled={busyOrderId === order.id}
+                                  onClick={() => handleToggleWhatsappConfirmed(order)}
+                                >
+                                  <i className="bi bi-check2-all" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-danger"
+                                  title={isCancelled ? "Already cancelled & restocked" : "Cancel order & restore stock"}
+                                  disabled={isCancelled || busyOrderId === order.id}
+                                  onClick={() => {
+                                    setSelectedOrderId(order.id);
+                                    setCancelReason("");
+                                    setShowCancelPrompt(true);
+                                  }}
+                                >
+                                  <i className="bi bi-x-circle" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* =========================================================
+              ORDER DETAILS MODAL
+              ========================================================= */}
+          {selectedOrder && !invoiceOrder && (
+            <div
+              className="admin-modal-backdrop non-invoice-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="order-modal-heading"
+              onClick={() => {
+                if (!busyOrderId) {
+                  setShowCancelPrompt(false);
+                  setSelectedOrderId(null);
+                }
+              }}
+            >
+              <div className="order-modal-card" onClick={(e) => e.stopPropagation()}>
+                {/* Modal Header */}
+                <div className="px-4 py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 bg-light">
+                  <div>
+                    <div className="d-flex align-items-center gap-2 flex-wrap">
+                      <h5 id="order-modal-heading" className="mb-0 font-monospace fw-bold">
+                        {selectedOrder.orderId || selectedOrder.id}
+                      </h5>
+                      <span className={`status-pill ${getStatusPillClass(selectedOrder.status)}`}>
+                        {selectedOrder.status || "Pending"}
+                      </span>
+                      {selectedOrder.restocked && (
+                        <span className="badge text-bg-secondary">
+                          <i className="bi bi-lock-fill me-1" />Stock Restocked
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-secondary small">
+                      Placed: {formatDateTime(selectedOrder.createdAt)}
+                      {selectedOrder.customerId === "GUEST"
+                        ? " • Guest Checkout"
+                        : " • Registered Account"}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Close order details"
+                    onClick={() => {
+                      setShowCancelPrompt(false);
+                      setSelectedOrderId(null);
+                    }}
+                  />
+                </div>
+
+                {/* Modal Body */}
+                <div className="order-modal-body d-flex flex-column gap-4">
+                  {/* Quick Action Toolbar */}
+                  <div className="p-3 rounded border d-flex flex-wrap align-items-center justify-content-between gap-3" style={{ background: "var(--bg-main)" }}>
+                    <div className="d-flex flex-wrap align-items-center gap-2">
+                      <label htmlFor="modalStatusSelect" className="small fw-semibold mb-0">
+                        Update Status:
+                      </label>
+                      <select
+                        id="modalStatusSelect"
+                        className="form-select form-select-sm"
+                        style={{ width: "auto" }}
+                        value={selectedOrder.status || "Pending"}
+                        disabled={
+                          selectedOrder.status === "Cancelled" ||
+                          selectedOrder.restocked === true ||
+                          busyOrderId === selectedOrder.id
+                        }
+                        onChange={(e) => handleStatusChange(selectedOrder, e.target.value)}
+                      >
+                        <option value="Pending">Pending</option>
+                        <option value="Confirmed">Confirmed</option>
+                        <option value="Shipped">Shipped</option>
+                        <option value="Delivered">Delivered</option>
+                        <option value="Cancelled">Cancelled (Restock)</option>
+                      </select>
+                    </div>
+
+                    <div className="d-flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${
+                          selectedOrder.whatsappConfirmed ? "btn-success" : "btn-brand-outline"
+                        }`}
+                        disabled={busyOrderId === selectedOrder.id}
+                        onClick={() => handleToggleWhatsappConfirmed(selectedOrder)}
+                      >
+                        <i className="bi bi-check2-all me-1" />
+                        {selectedOrder.whatsappConfirmed ? "WhatsApp Confirmed" : "Mark WhatsApp Confirmed"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-brand-dark btn-sm"
+                        onClick={() => openInvoice(selectedOrder)}
+                      >
+                        <i className="bi bi-printer me-1" /> Print Invoice
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Status-Specific WhatsApp Message Strip */}
+                  <div className="d-flex flex-wrap align-items-center gap-2">
+                    <span className="small fw-semibold text-secondary me-1">
+                      <i className="bi bi-whatsapp text-success me-1" /> Send WhatsApp Update:
+                    </span>
+                    {["Confirmed", "Shipped", "Delivered", "Cancelled"].map((st) => (
+                      <a
+                        key={st}
+                        href={buildAdminStatusWhatsAppUrl(selectedOrder, st, storeSettings)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`btn btn-sm ${
+                          st === "Cancelled" ? "btn-outline-danger" : "btn-outline-success"
+                        }`}
+                      >
+                        {st}
+                      </a>
+                    ))}
+                  </div>
+
+                  {/* Customer, Shipping & Payment Grid */}
+                  <div className="row g-3">
+                    <div className="col-12 col-md-6">
+                      <div className="border rounded p-3 h-100 small">
+                        <div className="text-uppercase fw-semibold text-secondary mb-2" style={{ fontSize: "0.7rem", letterSpacing: "0.08em" }}>
+                          Customer & Delivery Address
+                        </div>
+                        <div className="fw-bold fs-6">{selectedOrder.customerName}</div>
+                        <div className="d-flex flex-wrap align-items-center gap-3 mt-1">
+                          <a href={`tel:${selectedOrder.phone}`} className="text-decoration-underline">
+                            <i className="bi bi-telephone me-1" />
+                            {selectedOrder.phone}
+                          </a>
+                          {selectedOrder.whatsappNumber && (
+                            <a
+                              href={buildAdminStatusWhatsAppUrl(selectedOrder, selectedOrder.status || "Confirmed", storeSettings)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-success text-decoration-underline"
+                            >
+                              <i className="bi bi-whatsapp me-1" />
+                              {selectedOrder.whatsappNumber}
+                            </a>
+                          )}
+                        </div>
+                        <hr className="my-2" />
+                        <div className="text-secondary">
+                          {formatAddressInline(selectedOrder.address) || "No address recorded"}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="col-12 col-md-6">
+                      <div className="border rounded p-3 h-100 small">
+                        <div className="text-uppercase fw-semibold text-secondary mb-2" style={{ fontSize: "0.7rem", letterSpacing: "0.08em" }}>
+                          Payment & Verification
+                        </div>
+                        <div className="d-flex justify-content-between align-items-center mb-2">
+                          <span className="fw-bold fs-6">
+                            {selectedOrder.paymentMethod === "UPI" ? "Manual UPI" : "Cash on Delivery"}
+                          </span>
+                          {selectedOrder.paymentMethod === "UPI" && (
+                            <span
+                              className={`status-pill ${
+                                selectedOrder.paymentVerified ? "status-delivered" : "status-pending"
+                              }`}
+                            >
+                              {selectedOrder.paymentVerified ? "Verified" : "Pending Verification"}
+                            </span>
+                          )}
+                        </div>
+
+                        {selectedOrder.paymentMethod === "UPI" ? (
+                          <div className="d-flex flex-column gap-2">
+                            <div className="bg-light rounded p-2 d-flex justify-content-between align-items-center">
+                              <div>
+                                <div className="text-secondary" style={{ fontSize: "0.7rem" }}>Submitted UTR</div>
+                                <div className="fw-semibold font-monospace">
+                                  {selectedOrder.upiTransactionId || "Not provided"}
+                                </div>
+                              </div>
+                              {selectedOrder.upiTransactionId && (
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-dark btn-sm py-0 px-2"
+                                  onClick={() => handleCopyText(selectedOrder.upiTransactionId, "UTR")}
+                                >
+                                  Copy
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="text-secondary" style={{ fontSize: "0.73rem" }}>
+                              Always cross-check your bank/UPI statement before marking verified.
+                            </div>
+
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${
+                                selectedOrder.paymentVerified ? "btn-outline-secondary" : "btn-brand-gold"
+                              }`}
+                              disabled={busyOrderId === selectedOrder.id}
+                              onClick={() => handleTogglePaymentVerified(selectedOrder)}
+                            >
+                              <i className={`bi ${selectedOrder.paymentVerified ? "bi-arrow-counterclockwise" : "bi-patch-check-fill"} me-1`} />
+                              {selectedOrder.paymentVerified
+                                ? "Reset to Pending Verification"
+                                : "Verify UPI Payment Received"}
+                            </button>
+                            {selectedOrder.paymentVerified && selectedOrder.paymentVerifiedBy && (
+                              <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+                                Verified by {selectedOrder.paymentVerifiedBy}
+                                {selectedOrder.paymentVerifiedAt
+                                  ? ` on ${formatDateTime(selectedOrder.paymentVerifiedAt)}`
+                                  : ""}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="text-secondary">
+                            Collect <strong>{formatCurrency(selectedOrder.total, currencySymbol)}</strong> upon delivery.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Itemized Products */}
+                  <div>
+                    <h6 className="fw-semibold mb-2">
+                      Itemized Products ({(selectedOrder.items || []).length})
+                    </h6>
+                    <div className="table-responsive border rounded">
+                      <table className="table align-middle mb-0 small">
+                        <thead className="table-light">
+                          <tr>
+                            <th>Product</th>
+                            <th>Colour</th>
+                            <th className="text-center">Size</th>
+                            <th className="text-center">Qty</th>
+                            <th className="text-end">Unit Price</th>
+                            <th className="text-end">Line Total</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(selectedOrder.items || []).map((item, idx) => {
+                            const thumb = sanitizeUrl(item.imageUrl || "");
+                            const lineTotal = (Number(item.price) || 0) * (Number(item.quantity) || 0);
+                            return (
+                              <tr key={`${item.productId || idx}-${item.size}`}>
+                                <td>
+                                  <div className="d-flex align-items-center gap-2">
+                                    {thumb ? (
+                                      <img
+                                        src={thumb}
+                                        alt={item.title}
+                                        className="rounded border flex-shrink-0"
+                                        style={{ width: 38, height: 48, objectFit: "cover" }}
+                                      />
+                                    ) : (
+                                      <div
+                                        className="rounded bg-light d-flex align-items-center justify-content-center text-secondary flex-shrink-0"
+                                        style={{ width: 38, height: 48 }}
+                                      >
+                                        <i className="bi bi-image" />
+                                      </div>
+                                    )}
+                                    <div className="fw-medium">{item.title}</div>
+                                  </div>
+                                </td>
+                                <td>{item.color || "—"}</td>
+                                <td className="text-center">
+                                  <span className="badge text-bg-light border text-dark">
+                                    {item.size}
+                                  </span>
+                                </td>
+                                <td className="text-center fw-semibold">{item.quantity}</td>
+                                <td className="text-end">{formatCurrency(item.price, currencySymbol)}</td>
+                                <td className="text-end fw-semibold">
+                                  {formatCurrency(lineTotal, currencySymbol)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Financial Totals */}
+                  <div className="row justify-content-end">
+                    <div className="col-12 col-sm-6 col-md-5 small">
+                      <div className="d-flex justify-content-between py-1 border-bottom">
+                        <span className="text-secondary">Subtotal</span>
+                        <span>{formatCurrency(selectedOrder.subtotal, currencySymbol)}</span>
+                      </div>
+                      <div className="d-flex justify-content-between py-1 border-bottom">
+                        <span className="text-secondary">
+                          Coupon Discount
+                          {selectedOrder.couponCode && (
+                            <span className="badge text-bg-light border text-dark font-monospace ms-1">
+                              {selectedOrder.couponCode}
+                            </span>
+                          )}
+                        </span>
+                        <span className={Number(selectedOrder.discountAmount) > 0 ? "text-danger" : ""}>
+                          -{formatCurrency(selectedOrder.discountAmount, currencySymbol)}
+                        </span>
+                      </div>
+                      <div className="d-flex justify-content-between py-1 border-bottom">
+                        <span className="text-secondary">Shipping Fee</span>
+                        <span>
+                          {Number(selectedOrder.shippingFee) === 0
+                            ? "FREE"
+                            : formatCurrency(selectedOrder.shippingFee, currencySymbol)}
+                        </span>
+                      </div>
+                      <div className="d-flex justify-content-between py-2 fw-bold fs-6">
+                        <span>Final Total</span>
+                        <span style={{ color: "#9A6F00" }}>
+                          {formatCurrency(selectedOrder.total, currencySymbol)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Cancellation Info or Atomic Cancel & Restock Panel */}
+                  {selectedOrder.status === "Cancelled" || selectedOrder.restocked ? (
+                    <div className="alert alert-secondary small mb-0 d-flex align-items-start gap-2">
+                      <i className="bi bi-lock-fill mt-1" />
+                      <div>
+                        <strong>Order Cancelled & Stock Locked:</strong>{" "}
+                        {selectedOrder.cancelReason || "Cancelled by administrator."}
+                        {selectedOrder.cancelledAt && (
+                          <span> ({formatDateTime(selectedOrder.cancelledAt)})</span>
+                        )}
+                        <div className="mt-1">
+                          Restock processed: <strong>{selectedOrder.restocked ? "Yes (restocked: true)" : "No"}</strong>.
+                          Cancellation controls are permanently disabled to prevent duplicate restocking.
+                        </div>
+                      </div>
+                    </div>
+                  ) : showCancelPrompt ? (
+                    <form
+                      onSubmit={handleConfirmCancelAndRestock}
+                      className="border border-danger rounded p-3 bg-danger-subtle"
+                    >
+                      <h6 className="text-danger fw-bold mb-1">
+                        <i className="bi bi-exclamation-triangle-fill me-1" />
+                        Atomic Cancel & Restock
+                      </h6>
+                      <p className="small text-dark mb-2">
+                        Cancelling runs a Firestore transaction that restores size-level stock <strong>once</strong> for existing products (skipping deleted items), writes <code>ORDER_RESTOCK</code> logs, and sets <code>restocked: true</code>.
+                      </p>
+                      <div className="mb-2">
+                        <label htmlFor="cancelReasonInput" className="form-label small fw-semibold mb-1">
+                          Cancellation Reason
+                        </label>
+                        <input
+                          id="cancelReasonInput"
+                          type="text"
+                          className="form-control form-control-sm"
+                          placeholder="e.g., Customer requested cancellation, unreachable on phone"
+                          value={cancelReason}
+                          onChange={(e) => setCancelReason(e.target.value)}
+                          disabled={busyOrderId === selectedOrder.id}
+                        />
+                      </div>
+                      <div className="d-flex justify-content-end gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-outline-dark btn-sm"
+                          onClick={() => setShowCancelPrompt(false)}
+                          disabled={busyOrderId === selectedOrder.id}
+                        >
+                          Keep Order
+                        </button>
+                        <button
+                          type="submit"
+                          className="btn btn-brand-crimson btn-sm"
+                          disabled={busyOrderId === selectedOrder.id}
+                        >
+                          {busyOrderId === selectedOrder.id
+                            ? "Processing Transaction..."
+                            : "Confirm Cancel & Restock"}
+                        </button>
+                      </div>
+                    </form>
+                  ) : null}
+                </div>
+
+                {/* Modal Footer */}
+                <div className="px-4 py-3 bg-light border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-outline-danger btn-sm"
+                    disabled={
+                      selectedOrder.status === "Cancelled" ||
+                      selectedOrder.restocked === true ||
+                      busyOrderId === selectedOrder.id
+                    }
+                    onClick={() => {
+                      setCancelReason("");
+                      setShowCancelPrompt(true);
+                    }}
+                  >
+                    <i className="bi bi-x-circle me-1" />
+                    {selectedOrder.restocked ? "Cancelled & Restocked (Locked)" : "Cancel & Restock Order"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn btn-brand-outline btn-sm px-3"
+                    onClick={() => {
+                      setShowCancelPrompt(false);
+                      setSelectedOrderId(null);
+                    }}
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              PRINTABLE INVOICE MODAL
+              ========================================================= */}
+          {invoiceOrder && (
+            <div
+              className="admin-modal-backdrop invoice-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              onClick={() => setInvoiceOrder(null)}
+            >
+              <div
+                className="order-modal-card invoice-modal-card"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-4 py-3 border-bottom d-flex justify-content-between align-items-center bg-light no-print">
+                  <h5 className="mb-0">
+                    Invoice Preview — <span className="font-monospace">{invoiceOrder.orderId || invoiceOrder.id}</span>
+                  </h5>
+                  <div className="d-flex gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-brand-gold btn-sm"
+                      onClick={() => window.print()}
+                    >
+                      <i className="bi bi-printer me-1" /> Print / Save PDF
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-brand-outline btn-sm"
+                      onClick={() => setInvoiceOrder(null)}
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+
+                <div className="order-modal-body invoice-modal-body">
+                  <InvoiceSheet
+                    order={invoiceOrder}
+                    storeSettings={storeSettings}
+                    utils={core.utils}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function AdminOrdersPage() {
+      const { AdminLayout } = window.AdminComponents;
+      return (
+        <AdminLayout activePage="orders" pageTitle="Orders">
+          <OrdersWorkspace />
+        </AdminLayout>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<AdminOrdersPage />);
+  </script>
+</body>
+</html>
