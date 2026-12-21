@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard | Admin Studio</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="../shared/styles/tokens.css" rel="stylesheet" />
+  <link href="./styles/admin.css" rel="stylesheet" />
+</head>
+<body class="admin-body">
+  <div id="root"></div>
+
+  <!-- Shared Firebase & Services ES Module Bridge -->
+  <script type="module" src="../shared/bootstrap.js"></script>
+
+  <!-- React 18, Chart.js v4 & Babel Standalone via CDN (Zero Node.js) -->
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+
+  <!-- Shared Admin Shell & Chart Components -->
+  <script type="text/babel" src="./components/AdminLayout.jsx"></script>
+  <script type="text/babel" src="./components/DashboardCharts.jsx"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const DATE_PRESETS = [
+      { key: "today", label: "Today" },
+      { key: "yesterday", label: "Yesterday" },
+      { key: "7d", label: "Last 7 Days" },
+      { key: "30d", label: "Last 30 Days" },
+      { key: "all", label: "All Time" },
+      { key: "custom", label: "Custom" }
+    ];
+
+    const STATUS_LIST = [
+      { key: "Pending", pillClass: "status-pending", dotColor: "#E5A910" },
+      { key: "Confirmed", pillClass: "status-confirmed", dotColor: "#0D6EFD" },
+      { key: "Shipped", pillClass: "status-shipped", dotColor: "#6F42C1" },
+      { key: "Delivered", pillClass: "status-delivered", dotColor: "#198754" },
+      { key: "Cancelled", pillClass: "status-cancelled", dotColor: "#E3312F" }
+    ];
+
+    function formatInputDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function getDateBounds(preset, customStart, customEnd) {
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+      const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+      switch (preset) {
+        case "today":
+          return { start: startOfToday, end: endOfToday, granularity: "hour" };
+        case "yesterday": {
+          const s = new Date(startOfToday);
+          s.setDate(s.getDate() - 1);
+          const e = new Date(endOfToday);
+          e.setDate(e.getDate() - 1);
+          return { start: s, end: e, granularity: "hour" };
+        }
+        case "7d": {
+          const s = new Date(startOfToday);
+          s.setDate(s.getDate() - 6);
+          return { start: s, end: endOfToday, granularity: "day" };
+        }
+        case "30d": {
+          const s = new Date(startOfToday);
+          s.setDate(s.getDate() - 29);
+          return { start: s, end: endOfToday, granularity: "day" };
+        }
+        case "custom": {
+          const s = customStart ? new Date(`${customStart}T00:00:00`) : new Date(startOfToday);
+          const e = customEnd ? new Date(`${customEnd}T23:59:59.999`) : endOfToday;
+          const validStart = Number.isNaN(s.getTime()) ? startOfToday : s;
+          const validEnd = Number.isNaN(e.getTime()) || e < validStart ? endOfToday : e;
+          const spanDays = Math.ceil((validEnd - validStart) / (1000 * 60 * 60 * 24));
+          const granularity = spanDays <= 1 ? "hour" : spanDays <= 62 ? "day" : "month";
+          return { start: validStart, end: validEnd, granularity };
+        }
+        case "all":
+        default:
+          return { start: null, end: null, granularity: "auto" };
+      }
+    }
+
+    function buildSalesSeries(activeOrders, bounds, toDate) {
+      const labels = [];
+      const revenueData = [];
+      const orderCountData = [];
+
+      // Determine effective bounds & granularity for "all"
+      let { start, end, granularity } = bounds;
+      if (granularity === "auto") {
+        const orderDates = activeOrders.map((o) => toDate(o.createdAt)).filter(Boolean);
+        if (orderDates.length === 0) {
+          const now = new Date();
+          start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+          end = now;
+          granularity = "day";
+        } else {
+          const minTs = Math.min(...orderDates.map((d) => d.getTime()));
+          const maxTs = Math.max(...orderDates.map((d) => d.getTime()));
+          start = new Date(minTs);
+          end = new Date(maxTs);
+          const spanDays = Math.ceil((maxTs - minTs) / (1000 * 60 * 60 * 24));
+          granularity = spanDays <= 62 ? "day" : "month";
+        }
+      }
+
+      const buckets = new Map();
+
+      if (granularity === "hour") {
+        for (let h = 0; h < 24; h++) {
+          const key = String(h).padStart(2, "0");
+          const hour12 = h % 12 === 0 ? 12 : h % 12;
+          const ampm = h < 12 ? "AM" : "PM";
+          buckets.set(key, { label: `${hour12} ${ampm}`, revenue: 0, count: 0 });
+        }
+        activeOrders.forEach((o) => {
+          const d = toDate(o.createdAt);
+          if (!d) return;
+          const key = String(d.getHours()).padStart(2, "0");
+          const b = buckets.get(key);
+          if (b) {
+            b.revenue += Number(o.total) || 0;
+            b.count += 1;
+          }
+        });
+      } else if (granularity === "day") {
+        const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+        const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+        while (cursor <= endDay) {
+          const key = formatInputDate(cursor);
+          const label = cursor.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+          buckets.set(key, { label, revenue: 0, count: 0 });
+          cursor.setDate(cursor.getDate() + 1);
+        }
+        activeOrders.forEach((o) => {
+          const d = toDate(o.createdAt);
+          if (!d) return;
+          const key = formatInputDate(d);
+          const b = buckets.get(key);
+          if (b) {
+            b.revenue += Number(o.total) || 0;
+            b.count += 1;
+          }
+        });
+      } else {
+        // Monthly buckets
+        const cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+        const endMonth = new Date(end.getFullYear(), end.getMonth(), 1);
+        while (cursor <= endMonth) {
+          const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}`;
+          const label = cursor.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
+          buckets.set(key, { label, revenue: 0, count: 0 });
+          cursor.setMonth(cursor.getMonth() + 1);
+        }
+        activeOrders.forEach((o) => {
+          const d = toDate(o.createdAt);
+          if (!d) return;
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+          const b = buckets.get(key);
+          if (b) {
+            b.revenue += Number(o.total) || 0;
+            b.count += 1;
+          }
+        });
+      }
+
+      buckets.forEach((b) => {
+        labels.push(b.label);
+        revenueData.push(Math.round(b.revenue * 100) / 100);
+        orderCountData.push(b.count);
+      });
+
+      return { labels, revenueData, orderCountData };
+    }
+
+    function getStatusPillClass(status) {
+      const found = STATUS_LIST.find((s) => s.key === status);
+      return found ? found.pillClass : "status-pending";
+    }
+
+    function DashboardContent() {
+      const { core, storeSettings, showToast } = window.AdminComponents.useAdminUI();
+      const { AdminSkeleton, AdminEmptyState } = window.AdminComponents;
+      const { SalesOverviewChart, OrderStatusChart } = window.AdminCharts;
+
+      const [data, setData] = useState({
+        orders: [],
+        products: [],
+        users: [],
+        loading: true
+      });
+      const [errorMsg, setErrorMsg] = useState("");
+
+      // Date Range Filter State
+      const [datePreset, setDatePreset] = useState("30d");
+      const [customStart, setCustomStart] = useState(() => {
+        const d = new Date();
+        d.setDate(d.getDate() - 29);
+        return formatInputDate(d);
+      });
+      const [customEnd, setCustomEnd] = useState(() => formatInputDate(new Date()));
+
+      // Subscribe to real-time Firestore collections
+      useEffect(() => {
+        const unsubscribe = core.services.dashboard.subscribeDashboardData(
+          (nextData) => {
+            setData(nextData);
+            setErrorMsg("");
+          },
+          (err, source) => {
+            setErrorMsg(`Unable to sync ${source} data from Firestore. Check security rules and connection.`);
+            showToast(`Firestore sync issue (${source})`, "error");
+          }
+        );
+        return () => unsubscribe();
+      }, [core, showToast]);
+
+      const currencySymbol = storeSettings?.currencySymbol || "₹";
+      const { formatCurrency, formatDateTime, toDate, getTotalStock, normalizeIndianPhone, sanitizeUrl } = core.utils;
+
+      // Compute all dashboard metrics reactively from live Firestore snapshots
+      const analytics = useMemo(() => {
+        const bounds = getDateBounds(datePreset, customStart, customEnd);
+        const productById = new Map(data.products.map((p) => [p.id, p]));
+
+        // 1. Filter orders by selected date range
+        const filteredOrders = data.orders
+          .filter((o) => {
+            if (!bounds.start || !bounds.end) return true;
+            const d = toDate(o.createdAt) || new Date();
+            return d >= bounds.start && d <= bounds.end;
+          })
+          .sort((a, b) => {
+            const ta = toDate(a.createdAt)?.getTime() || 0;
+            const tb = toDate(b.createdAt)?.getTime() || 0;
+            return tb - ta;
+          });
+
+        // 2. Revenue & Order Status Breakdown (Active Revenue strictly excludes Cancelled)
+        let totalRevenue = 0;
+        let activeRevenue = 0;
+        let cancelledRevenue = 0;
+        let grossSubtotal = 0;
+        let totalDiscounts = 0;
+        let totalShipping = 0;
+        let codRevenue = 0;
+        let upiRevenue = 0;
+
+        const statusCounts = {
+          Pending: 0,
+          Confirmed: 0,
+          Shipped: 0,
+          Delivered: 0,
+          Cancelled: 0
+        };
+
+        const activeOrders = [];
+
+        filteredOrders.forEach((order) => {
+          const orderTotal = Number(order.total) || 0;
+          const status = order.status || "Pending";
+          if (statusCounts[status] !== undefined) {
+            statusCounts[status] += 1;
+          }
+          totalRevenue += orderTotal;
+
+          if (status === "Cancelled") {
+            cancelledRevenue += orderTotal;
+          } else {
+            activeOrders.push(order);
+            activeRevenue += orderTotal;
+            grossSubtotal += Number(order.subtotal) || 0;
+            totalDiscounts += Number(order.discountAmount) || 0;
+            totalShipping += Number(order.shippingFee) || 0;
+            if (order.paymentMethod === "UPI") upiRevenue += orderTotal;
+            else codRevenue += orderTotal;
+          }
+        });
+
+        // 3. Sales Chart Series
+        const salesSeries = buildSalesSeries(activeOrders, bounds, toDate);
+
+        // 4. Best-Selling Products (from active, non-cancelled orders in date range)
+        const productSalesMap = new Map();
+        activeOrders.forEach((order) => {
+          (order.items || []).forEach((item) => {
+            const key = item.productId || `${item.title}-${item.color || ""}`;
+            const liveProd = item.productId ? productById.get(item.productId) : null;
+            const existing = productSalesMap.get(key) || {
+              productId: item.productId || "",
+              title: liveProd?.title || item.title || "Unnamed Product",
+              color: liveProd?.color || item.color || "",
+              category: liveProd?.category || "",
+              imageUrl: sanitizeUrl(liveProd?.imageUrls?.[0] || item.imageUrl || ""),
+              unitsSold: 0,
+              revenue: 0,
+              currentStock: liveProd ? getTotalStock(liveProd.sizes) : null
+            };
+            const qty = Number(item.quantity) || 0;
+            const lineRev = (Number(item.price) || 0) * qty;
+            existing.unitsSold += qty;
+            existing.revenue += lineRev;
+            productSalesMap.set(key, existing);
+          });
+        });
+
+        const bestSellers = Array.from(productSalesMap.values())
+          .sort((a, b) => b.unitsSold - a.unitsSold || b.revenue - a.revenue)
+          .slice(0, 5);
+
+        // 5. Inventory Health (Size-Only Variations — Each Color Is Its Own Product)
+        let activeProductsCount = 0;
+        let lowStockCount = 0;
+        let outOfStockCount = 0;
+        const lowStockAlerts = [];
+
+        data.products.forEach((product) => {
+          if (product.isActive) activeProductsCount += 1;
+          const sizes = product.sizes || {};
+          const totalStock = getTotalStock(sizes);
+          const lowSizes = Object.entries(sizes).filter(([, qty]) => Number(qty) > 0 && Number(qty) <= 3);
+          const outSizes = Object.entries(sizes).filter(([, qty]) => Number(qty) === 0);
+
+          if (totalStock === 0) {
+            outOfStockCount += 1;
+            lowStockAlerts.push({
+              ...product,
+              totalStock,
+              lowSizes,
+              outSizes,
+              severity: "out"
+            });
+          } else if (lowSizes.length > 0 || totalStock <= 5) {
+            lowStockCount += 1;
+            lowStockAlerts.push({
+              ...product,
+              totalStock,
+              lowSizes,
+              outSizes,
+              severity: "low"
+            });
+          }
+        });
+
+        lowStockAlerts.sort((a, b) => a.totalStock - b.totalStock);
+
+        // 6. Unified Customer Directory (Registered Users + Guest Orders matched by +91 phone)
+        const customerMap = new Map();
+
+        data.users.forEach((u) => {
+          if (u.role === "admin") return;
+          const phoneNorm = normalizeIndianPhone(u.phone);
+          const key = phoneNorm || `uid:${u.id}`;
+          const created = toDate(u.createdAt)?.getTime() || 0;
+          customerMap.set(key, {
+            key,
+            uid: u.id,
+            name: u.name || "Registered Customer",
+            email: u.email || "",
+            phone: phoneNorm || u.phone || "",
+            city: u.address?.city || "",
+            isRegistered: true,
+            orderCount: 0,
+            totalSpend: 0,
+            lastActivity: created
+          });
+        });
+
+        data.orders.forEach((order) => {
+          const phoneNorm = normalizeIndianPhone(order.phone);
+          const byUidKey = order.customerId && order.customerId !== "GUEST"
+            ? Array.from(customerMap.values()).find((c) => c.uid === order.customerId)?.key
+            : null;
+          const key = byUidKey || phoneNorm || `guest:${order.id}`;
+          const orderTime = toDate(order.createdAt)?.getTime() || 0;
+
+          const existing = customerMap.get(key) || {
+            key,
+            uid: order.customerId !== "GUEST" ? order.customerId : "",
+            name: order.customerName || "Guest Customer",
+            email: "",
+            phone: phoneNorm || order.phone || "",
+            city: order.address?.city || "",
+            isRegistered: Boolean(order.customerId && order.customerId !== "GUEST"),
+            orderCount: 0,
+            totalSpend: 0,
+            lastActivity: orderTime
+          };
+
+          if (!existing.name && order.customerName) existing.name = order.customerName;
+          if (!existing.city && order.address?.city) existing.city = order.address.city;
+          existing.orderCount += 1;
+          if (order.status !== "Cancelled") {
+            existing.totalSpend += Number(order.total) || 0;
+          }
+          if (orderTime > existing.lastActivity) {
+            existing.lastActivity = orderTime;
+          }
+          customerMap.set(key, existing);
+        });
+
+        const allCustomers = Array.from(customerMap.values());
+        const recentCustomers = [...allCustomers]
+          .sort((a, b) => b.lastActivity - a.lastActivity)
+          .slice(0, 6);
+
+        return {
+          filteredOrders,
+          activeOrdersCount: activeOrders.length,
+          recentOrders: filteredOrders.slice(0, 6),
+          totalRevenue,
+          activeRevenue,
+          cancelledRevenue,
+          grossSubtotal,
+          totalDiscounts,
+          totalShipping,
+          codRevenue,
+          upiRevenue,
+          avgOrderValue: activeOrders.length > 0 ? activeRevenue / activeOrders.length : 0,
+          statusCounts,
+          salesSeries,
+          bestSellers,
+          totalProducts: data.products.length,
+          activeProductsCount,
+          lowStockCount,
+          outOfStockCount,
+          lowStockAlerts: lowStockAlerts.slice(0, 8),
+          totalLowStockAlerts: lowStockAlerts.length,
+          totalCustomers: allCustomers.length,
+          recentCustomers
+        };
+      }, [data, datePreset, customStart, customEnd, toDate, getTotalStock, normalizeIndianPhone, sanitizeUrl]);
+
+      if (data.loading) {
+        return (
+          <div className="d-flex flex-column gap-4">
+            <div className="row g-3">
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div key={idx} className="col-6 col-md-4 col-xl-3">
+                  <div className="skeleton w-100" style={{ height: 112 }} />
+                </div>
+              ))}
+            </div>
+            <div className="row g-3">
+              <div className="col-12 col-lg-8">
+                <div className="skeleton w-100" style={{ height: 340 }} />
+              </div>
+              <div className="col-12 col-lg-4">
+                <div className="skeleton w-100" style={{ height: 340 }} />
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      const kpiCards = [
+        {
+          label: "Active Revenue",
+          value: formatCurrency(analytics.activeRevenue, currencySymbol),
+          sub: `${analytics.activeOrdersCount} non-cancelled orders`,
+          icon: "bi-currency-rupee",
+          iconClass: "kpi-gold",
+          href: "./orders.html"
+        },
+        {
+          label: "Total Revenue",
+          value: formatCurrency(analytics.totalRevenue, currencySymbol),
+          sub: analytics.cancelledRevenue > 0
+            ? `Includes ${formatCurrency(analytics.cancelledRevenue, currencySymbol)} cancelled`
+            : "All orders in period",
+          icon: "bi-graph-up-arrow",
+          iconClass: "",
+          href: "./reports.html"
+        },
+        {
+          label: "Total Orders",
+          value: analytics.filteredOrders.length.toLocaleString("en-IN"),
+          sub: `Avg order: ${formatCurrency(analytics.avgOrderValue, currencySymbol)}`,
+          icon: "bi-receipt",
+          iconClass: "",
+          href: "./orders.html"
+        },
+        {
+          label: "Pending Orders",
+          value: analytics.statusCounts.Pending.toLocaleString("en-IN"),
+          sub: analytics.statusCounts.Pending > 0 ? "Awaiting confirmation" : "All caught up",
+          icon: "bi-hourglass-split",
+          iconClass: analytics.statusCounts.Pending > 0 ? "kpi-gold" : "",
+          href: "./orders.html?status=Pending"
+        },
+        {
+          label: "Total Products",
+          value: analytics.totalProducts.toLocaleString("en-IN"),
+          sub: `${analytics.activeProductsCount} active colourways`,
+          icon: "bi-bag",
+          iconClass: "",
+          href: "./products.html"
+        },
+        {
+          label: "Total Customers",
+          value: analytics.totalCustomers.toLocaleString("en-IN"),
+          sub: "Registered + guest buyers",
+          icon: "bi-people",
+          iconClass: "",
+          href: "./customers.html"
+        },
+        {
+          label: "Low Stock Products",
+          value: analytics.lowStockCount.toLocaleString("en-IN"),
+          sub: "Sizes with 1–3 units left",
+          icon: "bi-exclamation-triangle",
+          iconClass: analytics.lowStockCount > 0 ? "kpi-gold" : "",
+          href: "./inventory.html?filter=low"
+        },
+        {
+          label: "Out of Stock Products",
+          value: analytics.outOfStockCount.toLocaleString("en-IN"),
+          sub: analytics.outOfStockCount > 0 ? "Needs immediate restock" : "No sold-out items",
+          icon: "bi-x-octagon",
+          iconClass: analytics.outOfStockCount > 0 ? "kpi-crimson" : "",
+          href: "./inventory.html?filter=out"
+        }
+      ];
+
+      return (
+        <div className="d-flex flex-column gap-4">
+          {errorMsg && (
+            <div className="alert alert-danger d-flex align-items-center gap-2 mb-0" role="alert">
+              <i className="bi bi-exclamation-octagon-fill" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {/* Date Range Filter Bar */}
+          <section className="editorial-card p-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <span className="small fw-semibold text-secondary me-1">
+                <i className="bi bi-calendar3 me-1" /> Period:
+              </span>
+              <div className="btn-group btn-group-sm flex-wrap" role="group" aria-label="Dashboard date range">
+                {DATE_PRESETS.map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    className={`btn ${datePreset === p.key ? "btn-brand-dark" : "btn-brand-outline"}`}
+                    onClick={() => setDatePreset(p.key)}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {datePreset === "custom" ? (
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <input
+                  type="date"
+                  className="form-control form-control-sm"
+                  style={{ width: "auto" }}
+                  value={customStart}
+                  max={customEnd}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  aria-label="Start date"
+                />
+                <span className="small text-secondary">to</span>
+                <input
+                  type="date"
+                  className="form-control form-control-sm"
+                  style={{ width: "auto" }}
+                  value={customEnd}
+                  min={customStart}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  aria-label="End date"
+                />
+              </div>
+            ) : (
+              <div className="small text-secondary d-flex align-items-center gap-2">
+                <span className="d-inline-block rounded-circle bg-success" style={{ width: 8, height: 8 }} />
+                Live Firestore sync active
+              </div>
+            )}
+          </section>
+
+          {/* 8 KPI Cards */}
+          <section className="row g-3" aria-label="Key Performance Indicators">
+            {kpiCards.map((card) => (
+              <div key={card.label} className="col-6 col-md-4 col-xl-3">
+                <a href={card.href} className="d-block h-100 text-decoration-none">
+                  <div className="kpi-card d-flex flex-column justify-content-between">
+                    <div className="d-flex align-items-start justify-content-between gap-2 mb-2">
+                      <span className="kpi-label">{card.label}</span>
+                      <div className={`kpi-icon-box flex-shrink-0 ${card.iconClass}`}>
+                        <i className={`bi ${card.icon}`} />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="kpi-value">{card.value}</div>
+                      <div className="text-secondary mt-1" style={{ fontSize: "0.75rem" }}>
+                        {card.sub}
+                      </div>
+                    </div>
+                  </div>
+                </a>
+              </div>
+            ))}
+          </section>
+
+          {/* Sales Overview Chart + Order Status Summary */}
+          <section className="row g-3">
+            <div className="col-12 col-xl-8">
+              <div className="editorial-card p-4 h-100">
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                  <div>
+                    <h2 className="h5 mb-0">Sales Overview</h2>
+                    <p className="text-secondary small mb-0">
+                      Active revenue and order volume (excluding cancelled orders)
+                    </p>
+                  </div>
+                  <a href="./reports.html" className="btn btn-brand-outline btn-sm">
+                    Full Reports <i className="bi bi-arrow-right ms-1" />
+                  </a>
+                </div>
+                <SalesOverviewChart
+                  labels={analytics.salesSeries.labels}
+                  revenueData={analytics.salesSeries.revenueData}
+                  orderCountData={analytics.salesSeries.orderCountData}
+                  currencySymbol={currencySymbol}
+                />
+              </div>
+            </div>
+
+            <div className="col-12 col-xl-4">
+              <div className="editorial-card p-4 h-100 d-flex flex-column justify-content-between">
+                <div>
+                  <h2 className="h5 mb-0">Order Status Summary</h2>
+                  <p className="text-secondary small mb-3">Distribution for selected period</p>
+                  <OrderStatusChart statusCounts={analytics.statusCounts} />
+                </div>
+
+                <div className="mt-3 pt-3 border-top d-flex flex-column gap-2">
+                  {STATUS_LIST.map((st) => {
+                    const count = analytics.statusCounts[st.key] || 0;
+                    const pct = analytics.filteredOrders.length > 0
+                      ? Math.round((count / analytics.filteredOrders.length) * 100)
+                      : 0;
+                    return (
+                      <div key={st.key} className="d-flex align-items-center justify-content-between small">
+                        <span className="d-flex align-items-center gap-2">
+                          <span
+                            className="rounded-circle d-inline-block"
+                            style={{ width: 9, height: 9, backgroundColor: st.dotColor }}
+                          />
+                          <span>{st.key}</span>
+                        </span>
+                        <span className="fw-semibold">
+                          {count} <span className="text-secondary fw-normal">({pct}%)</span>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Revenue Summary + Low-Stock Alerts */}
+          <section className="row g-3">
+            <div className="col-12 col-lg-5">
+              <div className="editorial-card p-4 h-100">
+                <h2 className="h5 mb-1">Revenue Summary</h2>
+                <p className="text-secondary small mb-3">Financial breakdown for active orders</p>
+
+                <div className="d-flex flex-column gap-2 small">
+                  <div className="d-flex justify-content-between py-2 border-bottom">
+                    <span className="text-secondary">Gross Merchandise Value</span>
+                    <span className="fw-semibold">{formatCurrency(analytics.grossSubtotal, currencySymbol)}</span>
+                  </div>
+                  <div className="d-flex justify-content-between py-2 border-bottom">
+                    <span className="text-secondary">Coupon Discounts</span>
+                    <span className="fw-semibold text-danger">
+                      -{formatCurrency(analytics.totalDiscounts, currencySymbol)}
+                    </span>
+                  </div>
+                  <div className="d-flex justify-content-between py-2 border-bottom">
+                    <span className="text-secondary">Shipping Fees Collected</span>
+                    <span className="fw-semibold">{formatCurrency(analytics.totalShipping, currencySymbol)}</span>
+                  </div>
+                  <div className="d-flex justify-content-between py-2 border-bottom">
+                    <span className="text-secondary">Cancelled Order Value (Excluded)</span>
+                    <span className="text-secondary">{formatCurrency(analytics.cancelledRevenue, currencySymbol)}</span>
+                  </div>
+                  <div className="d-flex justify-content-between py-2 fw-bold fs-6">
+                    <span>Net Active Revenue</span>
+                    <span style={{ color: "#9A6F00" }}>{formatCurrency(analytics.activeRevenue, currencySymbol)}</span>
+                  </div>
+                </div>
+
+                {/* Payment Method Split */}
+                <div className="mt-3 p-3 rounded" style={{ backgroundColor: "var(--bg-main)" }}>
+                  <div className="small fw-semibold mb-2">Payment Method Split (Active)</div>
+                  <div className="row g-2 text-center">
+                    <div className="col-6">
+                      <div className="bg-white border rounded p-2">
+                        <div className="text-secondary" style={{ fontSize: "0.72rem" }}>Cash on Delivery</div>
+                        <div className="fw-bold small mt-1">{formatCurrency(analytics.codRevenue, currencySymbol)}</div>
+                      </div>
+                    </div>
+                    <div className="col-6">
+                      <div className="bg-white border rounded p-2">
+                        <div className="text-secondary" style={{ fontSize: "0.72rem" }}>Manual UPI</div>
+                        <div className="fw-bold small mt-1">{formatCurrency(analytics.upiRevenue, currencySymbol)}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Low-Stock & Out-of-Stock Alerts */}
+            <div className="col-12 col-lg-7">
+              <div className="editorial-card p-4 h-100">
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                  <div>
+                    <h2 className="h5 mb-0">Low-Stock Alerts</h2>
+                    <p className="text-secondary small mb-0">
+                      Products with sizes at 3 units or fewer ({analytics.totalLowStockAlerts} total alerts)
+                    </p>
+                  </div>
+                  <a href="./inventory.html" className="btn btn-brand-outline btn-sm">
+                    Manage Stock <i className="bi bi-arrow-right ms-1" />
+                  </a>
+                </div>
+
+                {analytics.lowStockAlerts.length === 0 ? (
+                  <div className="text-center py-5 text-secondary">
+                    <i className="bi bi-check-circle fs-2 text-success d-block mb-2" />
+                    <div className="fw-semibold text-dark">Inventory levels look healthy</div>
+                    <div className="small">No products are out of stock or running low on sizes.</div>
+                  </div>
+                ) : (
+                  <div className="table-responsive">
+                    <table className="table table-hover align-middle mb-0 small">
+                      <thead className="table-light">
+                        <tr>
+                          <th>Product / Colour</th>
+                          <th>Critical Sizes</th>
+                          <th className="text-end">Total</th>
+                          <th className="text-end">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {analytics.lowStockAlerts.map((prod) => {
+                          const thumb = sanitizeUrl(prod.imageUrls?.[0] || "");
+                          return (
+                            <tr key={prod.id}>
+                              <td>
+                                <div className="d-flex align-items-center gap-2">
+                                  {thumb ? (
+                                    <img
+                                      src={thumb}
+                                      alt={prod.title}
+                                      className="rounded"
+                                      style={{ width: 38, height: 46, objectFit: "cover", flexShrink: 0 }}
+                                      loading="lazy"
+                                    />
+                                  ) : (
+                                    <div
+                                      className="rounded d-flex align-items-center justify-content-center bg-light text-secondary"
+                                      style={{ width: 38, height: 46, flexShrink: 0 }}
+                                    >
+                                      <i className="bi bi-image" />
+                                    </div>
+                                  )}
+                                  <div className="min-w-0">
+                                    <div className="fw-semibold text-truncate" style={{ maxWidth: 200 }}>
+                                      {prod.title}
+                                    </div>
+                                    <div className="text-secondary" style={{ fontSize: "0.73rem" }}>
+                                      {prod.color || "Standard"} • {prod.styleCode || prod.category}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td>
+                                <div className="d-flex flex-wrap gap-1">
+                                  {prod.severity === "out" ? (
+                                    <span className="status-pill status-cancelled">Sold Out</span>
+                                  ) : (
+                                    <>
+                                      {prod.lowSizes.map(([sz, qty]) => (
+                                        <span key={sz} className="badge text-bg-warning text-dark">
+                                          {sz}: {qty}
+                                        </span>
+                                      ))}
+                                      {prod.outSizes.slice(0, 3).map(([sz]) => (
+                                        <span key={sz} className="badge text-bg-danger">
+                                          {sz}: 0
+                                        </span>
+                                      ))}
+                                    </>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="text-end fw-semibold">{prod.totalStock}</td>
+                              <td className="text-end">
+                                <a
+                                  href={`./inventory.html?search=${encodeURIComponent(prod.title || "")}`}
+                                  className="btn btn-brand-outline btn-sm py-0 px-2"
+                                >
+                                  Restock
+                                </a>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Recent Orders + Best-Selling Products */}
+          <section className="row g-3">
+            <div className="col-12 col-xl-7">
+              <div className="editorial-card p-4 h-100">
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                  <div>
+                    <h2 className="h5 mb-0">Recent Orders</h2>
+                    <p className="text-secondary small mb-0">Latest orders within selected period</p>
+                  </div>
+                  <a href="./orders.html" className="btn btn-brand-outline btn-sm">
+                    View All <i className="bi bi-arrow-right ms-1" />
+                  </a>
+                </div>
+
+                {analytics.recentOrders.length === 0 ? (
+                  <AdminEmptyState
+                    icon="bi-receipt"
+                    title="No orders in this period"
+                    description="Orders placed from the Customer Storefront will appear here in real time."
+                  />
+                ) : (
+                  <div className="table-responsive">
+                    <table className="table table-hover align-middle mb-0 small">
+                      <thead className="table-light">
+                        <tr>
+                          <th>Order ID</th>
+                          <th>Customer</th>
+                          <th>Payment</th>
+                          <th>Status</th>
+                          <th className="text-end">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {analytics.recentOrders.map((order) => (
+                          <tr key={order.id}>
+                            <td>
+                              <a
+                                href={`./orders.html?search=${encodeURIComponent(order.orderId || order.id)}`}
+                                className="fw-semibold text-decoration-underline"
+                              >
+                                {order.orderId || order.id}
+                              </a>
+                              <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+                                {formatDateTime(order.createdAt)}
+                              </div>
+                            </td>
+                            <td>
+                              <div className="fw-medium">{order.customerName || "Guest"}</div>
+                              <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+                                {order.phone || "—"}
+                              </div>
+                            </td>
+                            <td>
+                              <span className="badge text-bg-light border text-dark">
+                                {order.paymentMethod || "COD"}
+                              </span>
+                            </td>
+                            <td>
+                              <span className={`status-pill ${getStatusPillClass(order.status)}`}>
+                                {order.status || "Pending"}
+                              </span>
+                            </td>
+                            <td className="text-end fw-semibold">
+                              {formatCurrency(order.total, currencySymbol)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Best-Selling Products */}
+            <div className="col-12 col-xl-5">
+              <div className="editorial-card p-4 h-100">
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                  <div>
+                    <h2 className="h5 mb-0">Best-Selling Products</h2>
+                    <p className="text-secondary small mb-0">Top colourways by units sold</p>
+                  </div>
+                  <a href="./products.html" className="btn btn-brand-outline btn-sm">
+                    Catalogue
+                  </a>
+                </div>
+
+                {analytics.bestSellers.length === 0 ? (
+                  <div className="text-center py-5 text-secondary">
+                    <i className="bi bi-trophy fs-2 opacity-50 d-block mb-2" />
+                    <div className="small">No sales recorded for this date range yet.</div>
+                  </div>
+                ) : (
+                  <div className="d-flex flex-column gap-3">
+                    {analytics.bestSellers.map((item, idx) => (
+                      <div
+                        key={item.productId || idx}
+                        className="d-flex align-items-center justify-content-between gap-3 pb-3 border-bottom"
+                      >
+                        <div className="d-flex align-items-center gap-3 min-w-0">
+                          <span
+                            className="fw-bold small d-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+                            style={{
+                              width: 26,
+                              height: 26,
+                              backgroundColor: idx === 0 ? "var(--accent-gold)" : "var(--bg-subtle)",
+                              color: "#181715"
+                            }}
+                          >
+                            {idx + 1}
+                          </span>
+                          {item.imageUrl ? (
+                            <img
+                              src={item.imageUrl}
+                              alt={item.title}
+                              className="rounded flex-shrink-0"
+                              style={{ width: 42, height: 52, objectFit: "cover" }}
+                              loading="lazy"
+                            />
+                          ) : (
+                            <div
+                              className="rounded bg-light d-flex align-items-center justify-content-center text-secondary flex-shrink-0"
+                              style={{ width: 42, height: 52 }}
+                            >
+                              <i className="bi bi-bag" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="fw-semibold small text-truncate">{item.title}</div>
+                            <div className="text-secondary" style={{ fontSize: "0.73rem" }}>
+                              {item.color || "Standard"}
+                              {item.currentStock !== null ? ` • Stock: ${item.currentStock}` : ""}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-end flex-shrink-0">
+                          <div className="fw-semibold small">{formatCurrency(item.revenue, currencySymbol)}</div>
+                          <div className="text-secondary" style={{ fontSize: "0.73rem" }}>
+                            {item.unitsSold} {item.unitsSold === 1 ? "unit" : "units"}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Recent Customers */}
+          <section className="editorial-card p-4">
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <div>
+                <h2 className="h5 mb-0">Recent Customers</h2>
+                <p className="text-secondary small mb-0">
+                  Unified registered accounts and guest buyers matched by phone
+                </p>
+              </div>
+              <a href="./customers.html" className="btn btn-brand-outline btn-sm">
+                Customer Directory <i className="bi bi-arrow-right ms-1" />
+              </a>
+            </div>
+
+            {analytics.recentCustomers.length === 0 ? (
+              <div className="text-center py-4 text-secondary small">
+                No customer activity recorded yet.
+              </div>
+            ) : (
+              <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0 small">
+                  <thead className="table-light">
+                    <tr>
+                      <th>Customer</th>
+                      <th>Type</th>
+                      <th>Location</th>
+                      <th className="text-center">Orders</th>
+                      <th className="text-end">Active Spend</th>
+                      <th className="text-end">Last Activity</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {analytics.recentCustomers.map((cust) => (
+                      <tr key={cust.key}>
+                        <td>
+                          <div className="fw-semibold">{cust.name}</div>
+                          <div className="text-secondary" style={{ fontSize: "0.73rem" }}>
+                            {cust.phone || cust.email || "—"}
+                          </div>
+                        </td>
+                        <td>
+                          <span
+                            className={`badge ${
+                              cust.isRegistered ? "text-bg-dark" : "text-bg-light border text-secondary"
+                            }`}
+                          >
+                            {cust.isRegistered ? "Registered" : "Guest"}
+                          </span>
+                        </td>
+                        <td className="text-secondary">{cust.city || "—"}</td>
+                        <td className="text-center fw-semibold">{cust.orderCount}</td>
+                        <td className="text-end fw-semibold">
+                          {formatCurrency(cust.totalSpend, currencySymbol)}
+                        </td>
+                        <td className="text-end text-secondary">
+                          {cust.lastActivity ? formatDateTime(new Date(cust.lastActivity), false) : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      );
+    }
+
+    function AdminDashboardPage() {
+      const { AdminLayout } = window.AdminComponents;
+
+      const topbarActions = (
+        <a
+          href="./products.html"
+          className="btn btn-brand-gold btn-sm d-inline-flex align-items-center gap-1"
+        >
+          <i className="bi bi-plus-lg" />
+          <span className="d-none d-md-inline">Add Product</span>
+        </a>
+      );
+
+      return (
+        <AdminLayout
+          activePage="dashboard"
+          pageTitle="Dashboard"
+          topbarActions={topbarActions}
+        >
+          <DashboardContent />
+        </AdminLayout>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<AdminDashboardPage />);
+  </script>
+</body>
+</html>
