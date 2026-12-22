@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Returns & Refunds | Admin Studio</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="../shared/styles/tokens.css?v=11" rel="stylesheet" />
+  <link href="./styles/admin.css?v=11" rel="stylesheet" />
+  <style>
+    .return-modal-card {
+      width: 100%;
+      max-width: 780px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .return-modal-body {
+      overflow-y: auto;
+      padding: 1.5rem;
+    }
+    .audit-timeline {
+      border-left: 2px solid var(--border-strong);
+      padding-left: 1rem;
+      margin-left: 0.4rem;
+    }
+    .audit-timeline-item {
+      position: relative;
+      padding-bottom: 0.75rem;
+    }
+    .audit-timeline-item::before {
+      content: "";
+      position: absolute;
+      left: -1.36rem;
+      top: 0.28rem;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-gold);
+      border: 2px solid #FFFFFF;
+    }
+  </style>
+</head>
+<body class="admin-body">
+  <div id="root">
+    <div class="admin-auth-screen">
+      <div class="admin-spinner-ring mb-3"></div>
+      <h5 class="mb-1">Loading Returns & Refunds</h5>
+      <p class="text-secondary small mb-0">Connecting to Admin Studio & Firebase...</p>
+    </div>
+  </div>
+
+  <!-- Boot Error Catcher -->
+  <script>
+    (function () {
+      function showBootError(title, detail) {
+        var root = document.getElementById("root");
+        if (!root) return;
+        root.innerHTML =
+          '<div class="container py-5" style="max-width:640px;">' +
+            '<div class="editorial-card p-4 border-danger">' +
+              '<h5 class="text-danger mb-2">' + title + '</h5>' +
+              '<pre class="bg-light p-3 rounded small mb-3" style="white-space:pre-wrap;">' + detail + '</pre>' +
+              '<button class="btn btn-brand-dark btn-sm" onclick="window.location.reload()">Reload</button>' +
+            '</div>' +
+          '</div>';
+      }
+      window.addEventListener("error", function (e) {
+        if (!window.__RETURNS_MOUNTED__) showBootError("Returns Load Error", e.message || "Script error");
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        if (!window.__RETURNS_MOUNTED__) showBootError("Module Load Error", String(e.reason?.message || e.reason));
+      });
+    })();
+  </script>
+
+  <script type="module" src="../shared/bootstrap.js?v=11"></script>
+  <script type="module">
+    import * as returnService from "../shared/services/returnService.js?v=11";
+    import * as productService from "../shared/services/productService.js?v=11";
+    function attachServices() {
+      if (window.AppCore && window.AppCore.services) {
+        if (!window.AppCore.services.returns) window.AppCore.services.returns = returnService;
+        if (!window.AppCore.services.products) window.AppCore.services.products = productService;
+      }
+      window.__RETURN_SERVICE_FALLBACK__ = returnService;
+      window.__PRODUCT_SERVICE_FALLBACK__ = productService;
+    }
+    attachServices();
+    window.addEventListener("appcore:ready", attachServices);
+  </script>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+  <script type="text/babel" src="./components/AdminLayout.jsx?v=11"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    class PageErrorBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { error: null }; }
+      static getDerivedStateFromError(error) { return { error }; }
+      render() {
+        if (this.state.error) {
+          return (
+            <div className="container py-5" style={{ maxWidth: 640 }}>
+              <div className="editorial-card p-4 border-danger">
+                <h5 className="text-danger mb-2">Runtime Error on Returns Page</h5>
+                <pre className="bg-light p-3 rounded small mb-3">{this.state.error.message}</pre>
+                <button className="btn btn-brand-dark btn-sm" onClick={() => window.location.reload()}>Reload</button>
+              </div>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    function getReturnPillClass(status) {
+      switch (status) {
+        case "Requested": return "status-pending";
+        case "Approved": return "status-confirmed";
+        case "Completed": return "status-delivered";
+        case "Rejected": return "status-cancelled";
+        default: return "status-pending";
+      }
+    }
+
+    function ReturnsWorkspace() {
+      const { core, storeSettings, showToast, confirmAction } = window.AdminComponents.useAdminUI();
+      const { AdminSkeleton, AdminEmptyState } = window.AdminComponents;
+      const { formatCurrency, formatDateTime, sanitizeUrl, buildWhatsAppUrl } = core.utils;
+
+      const returnsApi = core.services.returns || window.__RETURN_SERVICE_FALLBACK__;
+      const productsApi = core.services.products || window.__PRODUCT_SERVICE_FALLBACK__;
+      const currencySymbol = storeSettings?.currencySymbol || "₹";
+
+      const [returnsList, setReturnsList] = useState([]);
+      const [products, setProducts] = useState([]);
+      const [loading, setLoading] = useState(true);
+
+      const [statusFilter, setStatusFilter] = useState("ALL");
+      const [typeFilter, setTypeFilter] = useState("ALL");
+      const [search, setSearch] = useState("");
+
+      // Active Manage Modal State
+      const [activeReturnId, setActiveReturnId] = useState(null);
+      const [editForm, setEditForm] = useState({
+        status: "Requested",
+        refundStatus: "Not Applicable",
+        refundAmount: "0",
+        exchangeProductId: "",
+        exchangeColor: "",
+        exchangeSize: "",
+        adminNote: ""
+      });
+      const [saving, setSaving] = useState(false);
+
+      useEffect(() => {
+        if (!returnsApi) {
+          setLoading(false);
+          return;
+        }
+        const unsubReturns = returnsApi.subscribeAllReturns(
+          (list) => {
+            setReturnsList(list);
+            setLoading(false);
+          },
+          () => {
+            setLoading(false);
+            showToast("Failed to load return requests.", "error");
+          }
+        );
+        const unsubProducts = productsApi
+          ? productsApi.subscribeAllProducts(setProducts)
+          : () => {};
+
+        return () => {
+          unsubReturns();
+          unsubProducts();
+        };
+      }, [returnsApi, productsApi, showToast]);
+
+      const activeReturn = useMemo(() => {
+        if (!activeReturnId) return null;
+        return returnsList.find((r) => r.id === activeReturnId) || null;
+      }, [returnsList, activeReturnId]);
+
+      const productById = useMemo(
+        () => new Map(products.map((p) => [p.id, p])),
+        [products]
+      );
+
+      const openManageModal = (ret) => {
+        setActiveReturnId(ret.id);
+        setEditForm({
+          status: ret.status || "Requested",
+          refundStatus: ret.refundStatus || (ret.requestType === "Refund" ? "Pending" : "Not Applicable"),
+          refundAmount: String(ret.refundAmount ?? (ret.requestType === "Refund" ? (Number(ret.item?.price) || 0) * (Number(ret.item?.quantity) || 1) : 0)),
+          exchangeProductId: ret.exchangeProductId || ret.item?.productId || "",
+          exchangeColor: ret.exchangeColor || ret.item?.color || "",
+          exchangeSize: ret.exchangeSize || ret.item?.size || "",
+          adminNote: ret.adminNote || ""
+        });
+      };
+
+      // Sibling colourways sharing the same styleCode (for separate-product colourway exchanges)
+      const exchangeProductOptions = useMemo(() => {
+        if (!activeReturn?.item?.productId) return products;
+        const orig = productById.get(activeReturn.item.productId);
+        if (orig?.styleCode) {
+          const siblings = products.filter(
+            (p) => (p.styleCode || "").toUpperCase() === orig.styleCode.toUpperCase()
+          );
+          if (siblings.length > 0) return siblings;
+        }
+        return products;
+      }, [activeReturn, productById, products]);
+
+      const selectedExchangeProduct = editForm.exchangeProductId
+        ? productById.get(editForm.exchangeProductId)
+        : null;
+
+      // KPIs
+      const stats = useMemo(() => {
+        let pending = 0;
+        let exchanges = 0;
+        let totalRefunded = 0;
+        let pendingRefunds = 0;
+
+        returnsList.forEach((r) => {
+          if (r.status === "Requested") pending += 1;
+          if (r.requestType === "Exchange") exchanges += 1;
+          if (r.refundStatus === "Refunded") totalRefunded += Number(r.refundAmount) || 0;
+          else if (r.requestType === "Refund" && r.status !== "Rejected") pendingRefunds += 1;
+        });
+
+        return {
+          total: returnsList.length,
+          pending,
+          exchanges,
+          totalRefunded,
+          pendingRefunds
+        };
+      }, [returnsList]);
+
+      const filteredReturns = useMemo(() => {
+        const term = search.trim().toLowerCase();
+        return returnsList.filter((r) => {
+          if (statusFilter !== "ALL" && r.status !== statusFilter) return false;
+          if (typeFilter !== "ALL" && r.requestType !== typeFilter) return false;
+          if (term) {
+            const hay = [
+              r.orderId,
+              r.customerName,
+              r.phone,
+              r.item?.title,
+              r.reason,
+              r.exchangeColor,
+              r.exchangeSize
+            ]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase();
+            if (!hay.includes(term)) return false;
+          }
+          return true;
+        });
+      }, [returnsList, statusFilter, typeFilter, search]);
+
+      const handleQuickDecision = async (ret, nextStatus) => {
+        const ok = await confirmAction({
+          title: `${nextStatus} Return Request?`,
+          message: `Mark ${ret.requestType} request for Order ${ret.orderId} (${ret.item?.title}) as "${nextStatus}"?`,
+          confirmText: nextStatus,
+          variant: nextStatus === "Rejected" ? "crimson" : "gold"
+        });
+        if (!ok || !returnsApi) return;
+
+        try {
+          await returnsApi.updateReturnRecordAdmin(
+            ret.id,
+            {
+              orderId: ret.orderId,
+              status: nextStatus,
+              refundStatus: nextStatus === "Rejected" ? "Not Applicable" : (ret.refundStatus || "Not Applicable"),
+              refundAmount: nextStatus === "Rejected" ? 0 : (Number(ret.refundAmount) || 0),
+              exchangeSize: ret.exchangeSize || "",
+              exchangeProductId: ret.exchangeProductId || "",
+              exchangeColor: ret.exchangeColor || "",
+              adminNote: ret.adminNote || ""
+            },
+            `Quick action: marked ${nextStatus}`
+          );
+          showToast(`Return request marked ${nextStatus}.`, "success");
+        } catch (err) {
+          showToast(err.message || "Failed to update return request.", "error");
+        }
+      };
+
+      const handleSaveManage = async (e) => {
+        e.preventDefault();
+        if (!activeReturn || !returnsApi || saving) return;
+
+        const amountNum = Math.max(0, Number(editForm.refundAmount) || 0);
+        const markingRefundCompleted =
+          editForm.refundStatus === "Refunded" && activeReturn.refundStatus !== "Refunded";
+
+        if (markingRefundCompleted) {
+          if (amountNum <= 0) {
+            showToast("Enter a refund amount greater than 0 before marking as Refunded.", "error");
+            return;
+          }
+          const confirmed = await confirmAction({
+            title: "Confirm Refund Payout Completed?",
+            message: `Confirm you have actually transferred ${formatCurrency(amountNum, currencySymbol)} to ${activeReturn.customerName} for Order ${activeReturn.orderId}. This action is permanently recorded in the audit history.`,
+            confirmText: "Confirm Refunded",
+            variant: "gold"
+          });
+          if (!confirmed) return;
+        }
+
+        setSaving(true);
+        try {
+          await returnsApi.updateReturnRecordAdmin(
+            activeReturn.id,
+            {
+              orderId: activeReturn.orderId,
+              status: editForm.status,
+              refundStatus: editForm.refundStatus,
+              refundAmount: amountNum,
+              exchangeProductId: editForm.exchangeProductId,
+              exchangeColor: selectedExchangeProduct?.color || editForm.exchangeColor,
+              exchangeSize: editForm.exchangeSize,
+              adminNote: editForm.adminNote
+            },
+            editForm.adminNote || `Status: ${editForm.status} | Refund: ${editForm.refundStatus}`
+          );
+          showToast("Return / refund record updated and audited.", "success");
+          setActiveReturnId(null);
+        } catch (err) {
+          showToast(err.message || "Failed to save return update.", "error");
+        } finally {
+          setSaving(false);
+        }
+      };
+
+      return (
+        <div className="d-flex flex-column gap-4">
+          {/* KPI Strip */}
+          <section className="row g-3">
+            <div className="col-6 col-xl-3">
+              <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => setStatusFilter("ALL")}>
+                <div className="kpi-label">Total Requests</div>
+                <div className="kpi-value mt-1">{stats.total}</div>
+                <div className="text-secondary small">{stats.exchanges} exchanges • {stats.total - stats.exchanges} refunds</div>
+              </div>
+            </div>
+            <div className="col-6 col-xl-3">
+              <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => setStatusFilter("Requested")}>
+                <div className="kpi-label">Pending Review</div>
+                <div className="kpi-value mt-1" style={{ color: "#9A6F00" }}>{stats.pending}</div>
+                <div className="text-secondary small">Awaiting approval</div>
+              </div>
+            </div>
+            <div className="col-6 col-xl-3">
+              <div className="kpi-card">
+                <div className="kpi-label">Pending Refunds</div>
+                <div className="kpi-value mt-1">{stats.pendingRefunds}</div>
+                <div className="text-secondary small">Unsettled refund payouts</div>
+              </div>
+            </div>
+            <div className="col-6 col-xl-3">
+              <div className="kpi-card">
+                <div className="kpi-label">Total Refunded</div>
+                <div className="kpi-value mt-1 text-danger">
+                  {formatCurrency(stats.totalRefunded, currencySymbol)}
+                </div>
+                <div className="text-secondary small">Confirmed payouts only</div>
+              </div>
+            </div>
+          </section>
+
+          {/* Filters */}
+          <section className="editorial-card p-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div className="btn-group btn-group-sm flex-wrap">
+              {["ALL", "Requested", "Approved", "Completed", "Rejected"].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className={`btn ${statusFilter === st ? "btn-brand-dark" : "btn-brand-outline"}`}
+                  onClick={() => setStatusFilter(st)}
+                >
+                  {st === "ALL" ? "All" : st}
+                </button>
+              ))}
+            </div>
+
+            <div className="d-flex flex-wrap gap-2">
+              <select
+                className="form-select form-select-sm"
+                style={{ width: "auto" }}
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                aria-label="Filter by request type"
+              >
+                <option value="ALL">All Types</option>
+                <option value="Exchange">Exchanges Only</option>
+                <option value="Refund">Refunds Only</option>
+              </select>
+
+              <div className="input-group input-group-sm" style={{ width: 250 }}>
+                <span className="input-group-text bg-white">
+                  <i className="bi bi-search text-secondary" />
+                </span>
+                <input
+                  type="search"
+                  className="form-control"
+                  placeholder="Search order ID, customer, item..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Returns Table */}
+          <section className="editorial-card overflow-hidden">
+            {loading ? (
+              <div className="p-4"><AdminSkeleton rows={4} height={60} /></div>
+            ) : filteredReturns.length === 0 ? (
+              <div className="p-4">
+                <AdminEmptyState
+                  icon="bi-arrow-return-left"
+                  title="No return or exchange requests found"
+                  description="Customer requests submitted from My Account on delivered orders will appear here in real time."
+                />
+              </div>
+            ) : (
+              <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0 small">
+                  <thead className="table-light">
+                    <tr>
+                      <th>Order & Date</th>
+                      <th>Customer</th>
+                      <th>Item & Reason</th>
+                      <th>Exchange / Refund Details</th>
+                      <th>Status</th>
+                      <th className="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredReturns.map((ret) => {
+                      const waMsg = `Hi ${ret.customerName}, update on your ${ret.requestType} request for Order *${ret.orderId}* (${ret.item?.title}): Status is now *${ret.status}*.`;
+                      const waUrl = ret.phone ? buildWhatsAppUrl(ret.phone, waMsg) : "";
+
+                      return (
+                        <tr key={ret.id}>
+                          <td>
+                            <a
+                              href={`./orders.html?search=${encodeURIComponent(ret.orderId || "")}`}
+                              className="fw-semibold font-monospace text-decoration-underline"
+                            >
+                              {ret.orderId}
+                            </a>
+                            <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+                              {formatDateTime(ret.createdAt)}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="fw-semibold">{ret.customerName}</div>
+                            <div className="text-secondary" style={{ fontSize: "0.73rem" }}>
+                              {ret.phone || ret.customerEmail || "—"}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="fw-medium">
+                              {ret.item?.title} ({ret.item?.color || "—"} / {ret.item?.size})
+                            </div>
+                            <div className="text-secondary" style={{ fontSize: "0.74rem" }}>
+                              Reason: {ret.reason}
+                            </div>
+                          </td>
+                          <td>
+                            <span className={`badge me-1 ${ret.requestType === "Refund" ? "text-bg-danger" : "text-bg-dark"}`}>
+                              {ret.requestType}
+                            </span>
+                            {ret.requestType === "Exchange" ? (
+                              <div className="text-secondary mt-1" style={{ fontSize: "0.74rem" }}>
+                                To: <strong>{ret.exchangeColor || ret.item?.color || "Same"}</strong> • Size{" "}
+                                <strong>{ret.exchangeSize || "—"}</strong>
+                              </div>
+                            ) : (
+                              <div className="text-secondary mt-1" style={{ fontSize: "0.74rem" }}>
+                                {formatCurrency(ret.refundAmount, currencySymbol)} •{" "}
+                                <strong className={ret.refundStatus === "Refunded" ? "text-success" : ""}>
+                                  {ret.refundStatus || "Pending"}
+                                </strong>
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <span className={`status-pill ${getReturnPillClass(ret.status)}`}>
+                              {ret.status}
+                            </span>
+                          </td>
+                          <td className="text-end">
+                            <div className="btn-group btn-group-sm">
+                              {ret.status === "Requested" && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline-success"
+                                    title="Approve request"
+                                    onClick={() => handleQuickDecision(ret, "Approved")}
+                                  >
+                                    <i className="bi bi-check-lg" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline-danger"
+                                    title="Reject request"
+                                    onClick={() => handleQuickDecision(ret, "Rejected")}
+                                  >
+                                    <i className="bi bi-x-lg" />
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                className="btn btn-outline-dark"
+                                title="Manage exchange / refund & view history"
+                                onClick={() => openManageModal(ret)}
+                              >
+                                Manage
+                              </button>
+                              {waUrl && (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn btn-outline-success"
+                                  title="Message customer on WhatsApp"
+                                >
+                                  <i className="bi bi-whatsapp" />
+                                </a>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Manage Return / Exchange / Refund Modal */}
+          {activeReturn && (
+            <div
+              className="admin-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              onClick={() => !saving && setActiveReturnId(null)}
+            >
+              <div className="return-modal-card" onClick={(e) => e.stopPropagation()}>
+                <div className="px-4 py-3 bg-light border-bottom d-flex justify-content-between align-items-center">
+                  <div>
+                    <h5 className="mb-0">
+                      Manage {activeReturn.requestType} — <span className="font-monospace">{activeReturn.orderId}</span>
+                    </h5>
+                    <div className="text-secondary small">
+                      {activeReturn.customerName} • {activeReturn.phone || activeReturn.customerEmail}
+                    </div>
+                  </div>
+                  <button type="button" className="btn-close" onClick={() => !saving && setActiveReturnId(null)} />
+                </div>
+
+                <form onSubmit={handleSaveManage} className="return-modal-body d-flex flex-column gap-4 small">
+                  {/* Original Item Snapshot */}
+                  <div className="p-3 rounded border d-flex align-items-center gap-3" style={{ background: "var(--bg-main)" }}>
+                    {activeReturn.item?.imageUrl && (
+                      <img
+                        src={sanitizeUrl(activeReturn.item.imageUrl)}
+                        alt={activeReturn.item.title}
+                        className="rounded border"
+                        style={{ width: 48, height: 60, objectFit: "cover" }}
+                      />
+                    )}
+                    <div>
+                      <div className="fw-bold">{activeReturn.item?.title}</div>
+                      <div className="text-secondary">
+                        Original Colour: <strong>{activeReturn.item?.color || "—"}</strong> • Size:{" "}
+                        <strong>{activeReturn.item?.size}</strong> • Qty: {activeReturn.item?.quantity} •{" "}
+                        {formatCurrency((Number(activeReturn.item?.price) || 0) * (Number(activeReturn.item?.quantity) || 1), currencySymbol)}
+                      </div>
+                      <div className="mt-1">
+                        <strong>Reason:</strong> {activeReturn.reason}
+                        {activeReturn.notes && <span className="text-secondary"> — "{activeReturn.notes}"</span>}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Decision & Exchange / Refund Fields */}
+                  <div className="row g-3">
+                    <div className="col-12 col-sm-6">
+                      <label className="form-label fw-semibold" htmlFor="retStatus">Request Status</label>
+                      <select
+                        id="retStatus"
+                        className="form-select form-select-sm"
+                        value={editForm.status}
+                        onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                      >
+                        <option value="Requested">Requested</option>
+                        <option value="Approved">Approved</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Rejected">Rejected</option>
+                      </select>
+                    </div>
+
+                    <div className="col-12 col-sm-6">
+                      <label className="form-label fw-semibold" htmlFor="retRefundStatus">Refund Status</label>
+                      <select
+                        id="retRefundStatus"
+                        className="form-select form-select-sm"
+                        value={editForm.refundStatus}
+                        onChange={(e) => setEditForm({ ...editForm, refundStatus: e.target.value })}
+                      >
+                        <option value="Not Applicable">Not Applicable</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Processing">Processing</option>
+                        <option value="Refunded">Refunded (Requires Confirmation)</option>
+                      </select>
+                    </div>
+
+                    <div className="col-12 col-sm-4">
+                      <label className="form-label fw-semibold" htmlFor="retRefundAmt">
+                        Refund Amount ({currencySymbol})
+                      </label>
+                      <input
+                        id="retRefundAmt"
+                        type="number"
+                        min="0"
+                        step="any"
+                        className="form-control form-control-sm"
+                        value={editForm.refundAmount}
+                        onChange={(e) => setEditForm({ ...editForm, refundAmount: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="col-12 col-sm-5">
+                      <label className="form-label fw-semibold" htmlFor="retExchProd">
+                        Exchange Colourway (Separate Product)
+                      </label>
+                      <select
+                        id="retExchProd"
+                        className="form-select form-select-sm"
+                        value={editForm.exchangeProductId}
+                        onChange={(e) => {
+                          const p = productById.get(e.target.value);
+                          setEditForm({
+                            ...editForm,
+                            exchangeProductId: e.target.value,
+                            exchangeColor: p?.color || editForm.exchangeColor
+                          });
+                        }}
+                      >
+                        <option value="">— Same / Not applicable —</option>
+                        {exchangeProductOptions.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.title} ({p.color})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="col-12 col-sm-3">
+                      <label className="form-label fw-semibold" htmlFor="retExchSize">
+                        Exchange Size
+                      </label>
+                      <input
+                        id="retExchSize"
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="e.g., L, 32"
+                        value={editForm.exchangeSize}
+                        onChange={(e) => setEditForm({ ...editForm, exchangeSize: e.target.value })}
+                      />
+                    </div>
+
+                    <div className="col-12">
+                      <label className="form-label fw-semibold" htmlFor="retAdminNote">
+                        Audit Note (Saved to History)
+                      </label>
+                      <input
+                        id="retAdminNote"
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="e.g., Quality checked, dispatched replacement size L, or UPI refund ref #..."
+                        value={editForm.adminNote}
+                        onChange={(e) => setEditForm({ ...editForm, adminNote: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Auditable History Trail */}
+                  <div>
+                    <h6 className="fw-semibold mb-2">Auditable History ({(activeReturn.history || []).length})</h6>
+                    <div className="audit-timeline">
+                      {(activeReturn.history || []).slice().reverse().map((h, idx) => (
+                        <div key={idx} className="audit-timeline-item">
+                          <div className="fw-semibold">
+                            {h.status}
+                            {h.refundStatus && h.refundStatus !== "Not Applicable" && (
+                              <span className="badge text-bg-light border text-dark ms-2">
+                                Refund: {h.refundStatus}
+                                {h.refundAmount > 0 ? ` (${formatCurrency(h.refundAmount, currencySymbol)})` : ""}
+                              </span>
+                            )}
+                          </div>
+                          {h.note && <div className="text-secondary">{h.note}</div>}
+                          <div className="text-muted" style={{ fontSize: "0.72rem" }}>
+                            {h.actor || "System"} • {formatDateTime(h.at)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="d-flex justify-content-end gap-2 pt-3 border-top">
+                    <button
+                      type="button"
+                      className="btn btn-brand-outline btn-sm"
+                      onClick={() => setActiveReturnId(null)}
+                      disabled={saving}
+                    >
+                      Cancel
+                    </button>
+                    <button type="submit" className="btn btn-brand-gold btn-sm px-4" disabled={saving}>
+                      {saving ? "Saving..." : "Save Audited Update"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function AdminReturnsPage() {
+      const { AdminLayout } = window.AdminComponents;
+      return (
+        <PageErrorBoundary>
+          <AdminLayout activePage="returns" pageTitle="Returns & Refunds">
+            <ReturnsWorkspace />
+          </AdminLayout>
+        </PageErrorBoundary>
+      );
+    }
+
+    window.__RETURNS_MOUNTED__ = true;
+    ReactDOM.createRoot(document.getElementById("root")).render(<AdminReturnsPage />);
+  </script>
+</body>
+</html>
