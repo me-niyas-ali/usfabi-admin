@@ -160,11 +160,11 @@
   </script>
 
   <!-- Cache-busted Shared Firebase & Services ES Module Bridge -->
-  <script type="module" src="../shared/bootstrap.js?v=5"></script>
+  <script type="module" src="../shared/bootstrap.js?v=12"></script>
 
   <!-- Self-healing fallback: ensure orderService is attached even if bootstrap.js was cached -->
   <script type="module">
-    import * as orderService from "../shared/services/orderService.js?v=5";
+    import * as orderService from "../shared/services/orderService.js?v=12";
 
     function attachOrdersService() {
       if (window.AppCore && window.AppCore.services && !window.AppCore.services.orders) {
@@ -595,6 +595,18 @@
 
         setBusyOrderId(order.id);
         try {
+          if (order.stockDeducted === false && nextStatus !== "Pending") {
+            const issues = await ordersApi.checkOrderPricing(order);
+            if (issues.length > 0) {
+              const proceed = await confirmAction({
+                title: "Check this order before confirming",
+                message: issues.join(" "),
+                confirmText: "Confirm anyway",
+                variant: "crimson"
+              });
+              if (!proceed) return;
+            }
+          }
           await ordersApi.updateOrderStatus(order.id, nextStatus, order);
           showToast(`Order ${order.orderId || order.id} updated to ${nextStatus}.`, "success");
         } catch (err) {

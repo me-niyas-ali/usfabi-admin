@@ -19,40 +19,6 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    // Validates that standard size keys never go negative or increase during checkout
-    function validSizeDecrease(key) {
-      return !(key in request.resource.data.sizes)
-        || (
-          request.resource.data.sizes[key] is int
-          && request.resource.data.sizes[key] >= 0
-          && request.resource.data.sizes[key] <= resource.data.sizes[key]
-        );
-    }
-
-    function isValidCheckoutStockDeduction() {
-      return resource.data.isActive == true
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sizes', 'updatedAt'])
-        && request.resource.data.sizes is map
-        && request.resource.data.sizes.keys().hasAll(resource.data.sizes.keys())
-        && resource.data.sizes.keys().hasAll(request.resource.data.sizes.keys())
-        && validSizeDecrease('XS')
-        && validSizeDecrease('S')
-        && validSizeDecrease('M')
-        && validSizeDecrease('L')
-        && validSizeDecrease('XL')
-        && validSizeDecrease('XXL')
-        && validSizeDecrease('XXXL')
-        && validSizeDecrease('28')
-        && validSizeDecrease('30')
-        && validSizeDecrease('32')
-        && validSizeDecrease('34')
-        && validSizeDecrease('36')
-        && validSizeDecrease('38')
-        && validSizeDecrease('40')
-        && validSizeDecrease('42')
-        && validSizeDecrease('Free Size');
-    }
-
     function isValidOrderCreate(orderId) {
       let data = request.resource.data;
       return data.keys().hasAll([
@@ -61,7 +27,14 @@ service cloud.firestore {
           'paymentMethod', 'status', 'whatsappConfirmed', 'restocked',
           'paymentVerified', 'createdAt', 'updatedAt'
         ])
+        && data.keys().hasOnly([
+          'orderId', 'customerId', 'customerName', 'phone', 'whatsappNumber', 'address',
+          'items', 'subtotal', 'couponCode', 'discountAmount', 'shippingFee', 'total',
+          'paymentMethod', 'upiTransactionId', 'paymentVerified', 'status',
+          'whatsappConfirmed', 'restocked', 'stockDeducted', 'createdAt', 'updatedAt'
+        ])
         && data.orderId == orderId
+        && data.stockDeducted == false
         && (data.customerId == 'GUEST' || (isSignedIn() && data.customerId == request.auth.uid))
         && data.customerName is string && data.customerName.size() >= 2
         && data.phone is string && data.phone.size() >= 10
@@ -78,14 +51,6 @@ service cloud.firestore {
         && data.paymentVerified == false;
     }
 
-    function isValidCouponIncrement() {
-      return resource.data.isActive == true
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount', 'updatedAt'])
-        && request.resource.data.usedCount is int
-        && request.resource.data.usedCount == resource.data.usedCount + 1
-        && (resource.data.usageLimit == 0 || request.resource.data.usedCount <= resource.data.usageLimit);
-    }
-
     // ---------------------------------------------------------
     // Collections
     // ---------------------------------------------------------
@@ -94,7 +59,7 @@ service cloud.firestore {
     match /products/{productId} {
       allow read: if resource.data.isActive == true || isAdmin();
       allow create, delete: if isAdmin();
-      allow update: if isAdmin() || isValidCheckoutStockDeduction();
+      allow update: if isAdmin();
     }
 
     // ORDERS
@@ -131,7 +96,7 @@ service cloud.firestore {
       allow get: if true;
       allow list: if isAdmin();
       allow create, delete: if isAdmin();
-      allow update: if isAdmin() || isValidCouponIncrement();
+      allow update: if isAdmin();
     }
 
     // SETTINGS (settings/store & settings/homepage)
@@ -177,14 +142,7 @@ service cloud.firestore {
     // INVENTORY LOGS
     match /inventory_logs/{logId} {
       allow read, update, delete: if isAdmin();
-      allow create: if isAdmin()
-        || (
-          request.resource.data.type == 'ORDER_DEDUCTION'
-          && request.resource.data.delta is int
-          && request.resource.data.delta < 0
-          && request.resource.data.newStock is int
-          && request.resource.data.newStock >= 0
-        );
+      allow create: if isAdmin();
     }
 
     // NOTIFICATIONS
@@ -192,8 +150,17 @@ service cloud.firestore {
       allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
       allow create: if isAdmin()
         || (
-          request.resource.data.type in ['back_in_stock', 'price_drop']
+          request.resource.data.keys().hasOnly([
+            'type', 'status', 'productId', 'productTitle', 'color', 'size',
+            'contact', 'customerId', 'createdAt'
+          ])
+          && request.resource.data.type in ['back_in_stock', 'price_drop']
           && request.resource.data.status == 'subscribed'
+          && request.resource.data.contact is string
+          && request.resource.data.contact.size() >= 5
+          && request.resource.data.contact.size() <= 120
+          && (request.resource.data.customerId == 'GUEST'
+            || (isSignedIn() && request.resource.data.customerId == request.auth.uid))
         );
       allow update, delete: if isAdmin();
     }

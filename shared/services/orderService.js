@@ -102,6 +102,14 @@ export async function updateOrderStatus(orderId, nextStatus, currentOrder = {}) 
     );
   }
 
+  // First move out of Pending: take stock and count the coupon use.
+  // Orders without the flag predate this and were deducted at checkout.
+  if (nextStatus !== "Pending" && currentOrder.stockDeducted === false) {
+    await applyStockAndUpdateStatus(orderId, nextStatus);
+    await logStatusChange(orderId, nextStatus, currentOrder);
+    return;
+  }
+
   const orderRef = doc(db, "orders", orderId);
   const updatePayload = {
     status: nextStatus,
@@ -113,8 +121,11 @@ export async function updateOrderStatus(orderId, nextStatus, currentOrder = {}) 
   if (nextStatus === "Delivered") updatePayload.deliveredAt = serverTimestamp();
 
   await updateDoc(orderRef, updatePayload);
+  await logStatusChange(orderId, nextStatus, currentOrder);
+}
 
-  await logAdminActivity({
+function logStatusChange(orderId, nextStatus, currentOrder) {
+  return logAdminActivity({
     action: "ORDER_STATUS_UPDATED",
     recordId: orderId,
     metadata: {
@@ -124,6 +135,152 @@ export async function updateOrderStatus(orderId, nextStatus, currentOrder = {}) 
       total: Number(currentOrder.total) || 0
     }
   });
+}
+
+async function applyStockAndUpdateStatus(orderId, nextStatus) {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Administrator authentication required.");
+
+  const orderRef = doc(db, "orders", orderId);
+
+  await runTransaction(db, async (tx) => {
+    const orderSnap = await tx.get(orderRef);
+    if (!orderSnap.exists()) throw new Error("Order document no longer exists.");
+    const order = orderSnap.data();
+    if (order.status === "Cancelled") throw new Error("This order is cancelled.");
+
+    const statusUpdate = { status: nextStatus, updatedAt: serverTimestamp() };
+    if (nextStatus === "Confirmed") statusUpdate.confirmedAt = serverTimestamp();
+    if (nextStatus === "Shipped") statusUpdate.shippedAt = serverTimestamp();
+    if (nextStatus === "Delivered") statusUpdate.deliveredAt = serverTimestamp();
+
+    // Another tab or admin may already have deducted it
+    if (order.stockDeducted !== false) {
+      tx.update(orderRef, statusUpdate);
+      return;
+    }
+
+    const items = Array.isArray(order.items) ? order.items : [];
+    const products = new Map();
+    for (const pid of new Set(items.map((i) => i.productId))) {
+      const ref = doc(db, "products", String(pid));
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error("A product in this order no longer exists. Cancel the order instead.");
+      products.set(pid, { ref, data: snap.data(), sizes: { ...(snap.data().sizes || {}) } });
+    }
+
+    const couponRef = order.couponCode ? doc(db, "coupons", order.couponCode) : null;
+    const couponSnap = couponRef ? await tx.get(couponRef) : null;
+
+    const logs = [];
+    for (const item of items) {
+      const product = products.get(item.productId);
+      const size = String(item.size || "").trim();
+      const qty = Number(item.quantity);
+      if (!size || !Number.isInteger(qty) || qty <= 0) {
+        throw new Error("This order has an invalid size or quantity. Cancel it instead.");
+      }
+      const available = Math.max(0, Math.floor(Number(product.sizes[size]) || 0));
+      if (available < qty) {
+        throw new Error(`Not enough stock: only ${available} of "${product.data.title}" in size ${size}.`);
+      }
+      product.sizes[size] = available - qty;
+      logs.push({
+        productId: item.productId,
+        productTitle: product.data.title || "",
+        color: product.data.color || "",
+        styleCode: product.data.styleCode || "",
+        orderId,
+        size,
+        type: "ORDER_DEDUCTION",
+        previousStock: available,
+        delta: -qty,
+        newStock: available - qty,
+        reason: `Order ${nextStatus.toLowerCase()} (${orderId})`,
+        adminUid: user.uid,
+        adminEmail: user.email || "",
+        timestamp: serverTimestamp()
+      });
+    }
+
+    for (const product of products.values()) {
+      tx.update(product.ref, { sizes: product.sizes, updatedAt: serverTimestamp() });
+    }
+    if (couponSnap?.exists()) {
+      tx.update(couponRef, {
+        usedCount: Math.max(0, Number(couponSnap.data().usedCount) || 0) + 1,
+        updatedAt: serverTimestamp()
+      });
+    }
+    for (const log of logs) tx.set(doc(collection(db, "inventory_logs")), log);
+    tx.update(orderRef, { ...statusUpdate, stockDeducted: true });
+  });
+}
+
+/**
+ * Recalculates an order from current product prices, coupon and shipping settings.
+ * Returns a list of human-readable problems (empty when everything matches).
+ */
+export async function checkOrderPricing(order) {
+  const issues = [];
+  const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  const differs = (a, b) => Math.abs(money(a) - money(b)) > 0.01;
+
+  const settingsSnap = await getDoc(doc(db, "settings", "store"));
+  const settings = { ...DEFAULT_STORE_SETTINGS, ...(settingsSnap.data() || {}) };
+
+  let subtotal = 0;
+  for (const item of order.items || []) {
+    const snap = await getDoc(doc(db, "products", String(item.productId)));
+    const qty = Number(item.quantity);
+    if (!snap.exists()) {
+      issues.push(`"${item.title}" no longer exists.`);
+      continue;
+    }
+    if (!Number.isInteger(qty) || qty <= 0) issues.push(`Invalid quantity for "${item.title}".`);
+    const price = Number(snap.data().price) || 0;
+    if (differs(item.price, price)) {
+      issues.push(`"${snap.data().title}" was ordered at ${money(item.price)}, current price is ${money(price)}.`);
+    }
+    subtotal += price * (qty || 0);
+  }
+
+  let discount = 0;
+  if (order.couponCode) {
+    const snap = await getDoc(doc(db, "coupons", order.couponCode));
+    const coupon = snap.data();
+    if (!coupon) {
+      issues.push(`Coupon ${order.couponCode} does not exist.`);
+    } else {
+      const limit = Number(coupon.usageLimit) || 0;
+      const expiry = toDate(coupon.expiresAt);
+      const placed = toDate(order.createdAt) || new Date();
+      if (!coupon.isActive) issues.push(`Coupon ${order.couponCode} is inactive.`);
+      if (expiry && expiry < placed) issues.push(`Coupon ${order.couponCode} had expired.`);
+      if (order.stockDeducted === false && limit > 0 && (Number(coupon.usedCount) || 0) >= limit) {
+        issues.push(`Coupon ${order.couponCode} has reached its usage limit.`);
+      }
+      if (subtotal < (Number(coupon.minOrderAmount) || 0)) {
+        issues.push(`Order is below the minimum for coupon ${order.couponCode}.`);
+      }
+      discount = Number(coupon.value) || 0;
+      if (coupon.type === "percent") {
+        discount = (subtotal * discount) / 100;
+        const cap = Number(coupon.maxDiscount) || 0;
+        if (cap > 0) discount = Math.min(discount, cap);
+      }
+      discount = Math.min(subtotal, Math.max(0, money(discount)));
+    }
+  }
+
+  const afterDiscount = Math.max(0, subtotal - discount);
+  const threshold = Number(settings.freeShippingThreshold) || 0;
+  const shipping = threshold > 0 && afterDiscount >= threshold ? 0 : Math.max(0, Number(settings.flatShippingFee) || 0);
+  const total = money(afterDiscount + shipping);
+  if (differs(order.total, total)) {
+    issues.push(`Order total is ${money(order.total)}, but it calculates to ${total}.`);
+  }
+  return issues;
 }
 
 /**
@@ -202,7 +359,9 @@ export async function cancelOrderAndRestockAtomic(orderId, reason = "") {
       throw new Error("This order is already cancelled.");
     }
 
-    const items = Array.isArray(orderData.items) ? orderData.items : [];
+    // Orders never confirmed had no stock taken, so there is nothing to restore
+    const items =
+      orderData.stockDeducted !== false && Array.isArray(orderData.items) ? orderData.items : [];
 
     // 2. Gather unique productIds and read ALL of them BEFORE any write
     const uniqueProductIds = [
@@ -427,7 +586,6 @@ export async function createOrderAtomic({
 
       // 2. VALIDATE STOCK & COMPUTE LIVE SUBTOTAL
       const orderItems = [];
-      const stockLogs = [];
       let subtotal = 0;
 
       for (const line of cartItems) {
@@ -462,26 +620,6 @@ export async function createOrderAtomic({
           price: unitPrice,
           quantity: qty,
           imageUrl: sanitizeUrl(entry.data.imageUrls?.[0] || "")
-        });
-
-        stockLogs.push({
-          ref: doc(collection(db, "inventory_logs")),
-          payload: {
-            productId: line.productId,
-            productTitle: entry.data.title || "",
-            color: entry.data.color || "",
-            styleCode: entry.data.styleCode || "",
-            orderId: candidateOrderId,
-            size: sizeLabel,
-            type: "ORDER_DEDUCTION",
-            previousStock: available,
-            delta: -qty,
-            newStock: nextStock,
-            reason: `Order placed (${candidateOrderId})`,
-            adminUid: customerId,
-            adminEmail: "",
-            timestamp: serverTimestamp()
-          }
         });
       }
 
@@ -559,29 +697,12 @@ export async function createOrderAtomic({
         status: "Pending",
         whatsappConfirmed: false,
         restocked: false,
+        stockDeducted: false,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       };
 
-      // 5. ALL WRITES LAST
-      for (const entry of productMap.values()) {
-        tx.update(entry.ref, {
-          sizes: entry.workingSizes,
-          updatedAt: serverTimestamp()
-        });
-      }
-
-      if (couponRef && appliedCouponCode) {
-        tx.update(couponRef, {
-          usedCount: (Math.max(0, Number(couponData.usedCount) || 0)) + 1,
-          updatedAt: serverTimestamp()
-        });
-      }
-
-      for (const sl of stockLogs) {
-        tx.set(sl.ref, sl.payload);
-      }
-
+      // 5. ALL WRITES LAST (stock and coupon usage are applied when an admin confirms)
       tx.set(orderRef, orderDocPayload);
 
       if (saveAddressToProfile && customerId && customerId !== "GUEST" && auth.currentUser?.uid === customerId) {
