@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reviews | Admin Studio</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="../shared/styles/tokens.css?v=11" rel="stylesheet" />
+  <link href="./styles/admin.css?v=11" rel="stylesheet" />
+</head>
+<body class="admin-body">
+  <div id="root">
+    <div class="admin-auth-screen">
+      <div class="admin-spinner-ring mb-3"></div>
+      <h5 class="mb-1">Loading Reviews</h5>
+      <p class="text-secondary small mb-0">Connecting to Admin Studio & Firebase...</p>
+    </div>
+  </div>
+
+  <!-- Boot Error Catcher -->
+  <script>
+    (function () {
+      function showBootError(title, detail) {
+        var root = document.getElementById("root");
+        if (!root) return;
+        root.innerHTML =
+          '<div class="container py-5" style="max-width:640px;">' +
+            '<div class="editorial-card p-4 border-danger">' +
+              '<h5 class="text-danger mb-2">' + title + '</h5>' +
+              '<pre class="bg-light p-3 rounded small mb-3" style="white-space:pre-wrap;">' + detail + '</pre>' +
+              '<button class="btn btn-brand-dark btn-sm" onclick="window.location.reload()">Reload</button>' +
+            '</div>' +
+          '</div>';
+      }
+      window.addEventListener("error", function (e) {
+        if (!window.__REVIEWS_MOUNTED__) showBootError("Reviews Load Error", e.message || "Script error");
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        if (!window.__REVIEWS_MOUNTED__) showBootError("Module Load Error", String(e.reason?.message || e.reason));
+      });
+    })();
+  </script>
+
+  <script type="module" src="../shared/bootstrap.js?v=11"></script>
+  <script type="module">
+    import * as reviewService from "../shared/services/reviewService.js?v=11";
+    import * as productService from "../shared/services/productService.js?v=11";
+    function attachServices() {
+      if (window.AppCore && window.AppCore.services) {
+        if (!window.AppCore.services.reviews) window.AppCore.services.reviews = reviewService;
+        if (!window.AppCore.services.products) window.AppCore.services.products = productService;
+      }
+      window.__REVIEW_SERVICE_FALLBACK__ = reviewService;
+      window.__PRODUCT_SERVICE_FALLBACK__ = productService;
+    }
+    attachServices();
+    window.addEventListener("appcore:ready", attachServices);
+  </script>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+  <script type="text/babel" src="./components/AdminLayout.jsx?v=11"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    class PageErrorBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { error: null }; }
+      static getDerivedStateFromError(error) { return { error }; }
+      render() {
+        if (this.state.error) {
+          return (
+            <div className="container py-5" style={{ maxWidth: 640 }}>
+              <div className="editorial-card p-4 border-danger">
+                <h5 className="text-danger mb-2">Runtime Error on Reviews Page</h5>
+                <pre className="bg-light p-3 rounded small mb-3">{this.state.error.message}</pre>
+                <button className="btn btn-brand-dark btn-sm" onClick={() => window.location.reload()}>Reload</button>
+              </div>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    function ReviewsWorkspace() {
+      const { core, showToast, confirmAction } = window.AdminComponents.useAdminUI();
+      const { AdminSkeleton, AdminEmptyState } = window.AdminComponents;
+      const { formatDateTime, sanitizeUrl } = core.utils;
+
+      const reviewsApi = core.services.reviews || window.__REVIEW_SERVICE_FALLBACK__;
+      const productsApi = core.services.products || window.__PRODUCT_SERVICE_FALLBACK__;
+
+      const [reviews, setReviews] = useState([]);
+      const [products, setProducts] = useState([]);
+      const [loading, setLoading] = useState(true);
+
+      const [statusFilter, setStatusFilter] = useState("ALL"); // ALL | pending | approved | hidden
+      const [productFilter, setProductFilter] = useState("ALL");
+      const [ratingFilter, setRatingFilter] = useState("ALL");
+      const [search, setSearch] = useState("");
+      const [lightboxUrl, setLightboxUrl] = useState("");
+      const [busyId, setBusyId] = useState(null);
+
+      useEffect(() => {
+        if (!reviewsApi) {
+          setLoading(false);
+          return;
+        }
+        const unsubReviews = reviewsApi.subscribeAllReviews(
+          (list) => {
+            setReviews(list);
+            setLoading(false);
+          },
+          () => {
+            setLoading(false);
+            showToast("Failed to load reviews.", "error");
+          }
+        );
+        const unsubProducts = productsApi
+          ? productsApi.subscribeAllProducts(setProducts)
+          : () => {};
+
+        return () => {
+          unsubReviews();
+          unsubProducts();
+        };
+      }, [reviewsApi, productsApi, showToast]);
+
+      const productById = useMemo(
+        () => new Map(products.map((p) => [p.id, p])),
+        [products]
+      );
+
+      const stats = useMemo(() => {
+        let pending = 0;
+        let approved = 0;
+        let ratingSum = 0;
+
+        reviews.forEach((r) => {
+          if (r.status === "pending") pending += 1;
+          if (r.status === "approved") {
+            approved += 1;
+            ratingSum += Number(r.rating) || 0;
+          }
+        });
+
+        return {
+          total: reviews.length,
+          pending,
+          approved,
+          avgApproved: approved > 0 ? (ratingSum / approved).toFixed(1) : "—"
+        };
+      }, [reviews]);
+
+      const filteredReviews = useMemo(() => {
+        const term = search.trim().toLowerCase();
+        return reviews.filter((r) => {
+          if (statusFilter !== "ALL" && r.status !== statusFilter) return false;
+          if (productFilter !== "ALL" && r.productId !== productFilter) return false;
+          if (ratingFilter !== "ALL" && String(r.rating) !== ratingFilter) return false;
+          if (term) {
+            const hay = `${r.productTitle || ""} ${r.customerName || ""} ${r.title || ""} ${r.comment || ""}`.toLowerCase();
+            if (!hay.includes(term)) return false;
+          }
+          return true;
+        });
+      }, [reviews, statusFilter, productFilter, ratingFilter, search]);
+
+      const handleModeration = async (review, nextStatus) => {
+        if (!reviewsApi || busyId) return;
+        setBusyId(review.id);
+        try {
+          await reviewsApi.setReviewStatus(review.id, nextStatus, review);
+          showToast(
+            nextStatus === "approved"
+              ? "Review approved and published to storefront."
+              : "Review hidden from storefront.",
+            "success"
+          );
+        } catch (err) {
+          showToast(err.message || "Failed to update review.", "error");
+        } finally {
+          setBusyId(null);
+        }
+      };
+
+      const handleDelete = async (review) => {
+        if (!reviewsApi || busyId) return;
+        const ok = await confirmAction({
+          title: "Delete Customer Review?",
+          message: `Permanently delete this ${review.rating}-star review by ${review.customerName || "Customer"}?`,
+          confirmText: "Delete Review",
+          variant: "crimson"
+        });
+        if (!ok) return;
+
+        setBusyId(review.id);
+        try {
+          await reviewsApi.deleteReview(review.id, review);
+          showToast("Review permanently deleted.", "success");
+        } catch (err) {
+          showToast("Failed to delete review.", "error");
+        } finally {
+          setBusyId(null);
+        }
+      };
+
+      return (
+        <div className="d-flex flex-column gap-4">
+          {/* KPIs */}
+          <section className="row g-3">
+            <div className="col-6 col-md-3">
+              <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => setStatusFilter("ALL")}>
+                <div className="kpi-label">Total Reviews</div>
+                <div className="kpi-value mt-1">{stats.total}</div>
+                <div className="text-secondary small">All customer feedback</div>
+              </div>
+            </div>
+            <div className="col-6 col-md-3">
+              <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => setStatusFilter("pending")}>
+                <div className="kpi-label">Pending Approval</div>
+                <div className="kpi-value mt-1" style={{ color: "#9A6F00" }}>{stats.pending}</div>
+                <div className="text-secondary small">Hidden until approved</div>
+              </div>
+            </div>
+            <div className="col-6 col-md-3">
+              <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => setStatusFilter("approved")}>
+                <div className="kpi-label">Published Reviews</div>
+                <div className="kpi-value mt-1 text-success">{stats.approved}</div>
+                <div className="text-secondary small">Live on storefront</div>
+              </div>
+            </div>
+            <div className="col-6 col-md-3">
+              <div className="kpi-card">
+                <div className="kpi-label">Avg Live Rating</div>
+                <div className="kpi-value mt-1">
+                  {stats.avgApproved} <i className="bi bi-star-fill text-warning fs-5" />
+                </div>
+                <div className="text-secondary small">Approved reviews only</div>
+              </div>
+            </div>
+          </section>
+
+          {/* Filters */}
+          <section className="editorial-card p-3">
+            <div className="row g-2 align-items-center">
+              <div className="col-12 col-lg-4">
+                <div className="input-group input-group-sm">
+                  <span className="input-group-text bg-white">
+                    <i className="bi bi-search text-secondary" />
+                  </span>
+                  <input
+                    type="search"
+                    className="form-control"
+                    placeholder="Search comment, customer, product..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="col-6 col-md-4 col-lg-3">
+                <select
+                  className="form-select form-select-sm"
+                  value={productFilter}
+                  onChange={(e) => setProductFilter(e.target.value)}
+                  aria-label="Filter by product"
+                >
+                  <option value="ALL">All Products</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title} ({p.color})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-6 col-md-4 col-lg-2">
+                <select
+                  className="form-select form-select-sm"
+                  value={ratingFilter}
+                  onChange={(e) => setRatingFilter(e.target.value)}
+                  aria-label="Filter by star rating"
+                >
+                  <option value="ALL">All Ratings</option>
+                  <option value="5">5 Stars</option>
+                  <option value="4">4 Stars</option>
+                  <option value="3">3 Stars</option>
+                  <option value="2">2 Stars</option>
+                  <option value="1">1 Star</option>
+                </select>
+              </div>
+              <div className="col-12 col-md-4 col-lg-3">
+                <select
+                  className="form-select form-select-sm"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  aria-label="Filter by moderation status"
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="pending">Pending Moderation</option>
+                  <option value="approved">Approved (Public)</option>
+                  <option value="hidden">Hidden</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          {/* Reviews List */}
+          <section className="d-flex flex-column gap-3">
+            {loading ? (
+              <AdminSkeleton rows={4} height={110} />
+            ) : filteredReviews.length === 0 ? (
+              <AdminEmptyState
+                icon="bi-star"
+                title="No reviews match your filters"
+                description="Reviews submitted by signed-in shoppers on product pages appear here as Pending until you approve them."
+              />
+            ) : (
+              filteredReviews.map((rev) => {
+                const prod = productById.get(rev.productId);
+                const statusPill =
+                  rev.status === "approved"
+                    ? "status-delivered"
+                    : rev.status === "hidden"
+                    ? "status-cancelled"
+                    : "status-pending";
+
+                return (
+                  <article key={rev.id} className="editorial-card p-4 small">
+                    <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                      <div className="flex-grow-1">
+                        <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                          <span className="text-warning">
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <i key={s} className={`bi ${s <= rev.rating ? "bi-star-fill" : "bi-star"} me-1`} />
+                            ))}
+                          </span>
+                          <span className={`status-pill ${statusPill}`}>
+                            {rev.status || "pending"}
+                          </span>
+                          <span className="text-secondary">
+                            {formatDateTime(rev.createdAt)}
+                          </span>
+                        </div>
+
+                        <div className="fw-bold fs-6 mb-1">
+                          {rev.title || `${rev.rating}-Star Review`}
+                        </div>
+                        <p className="text-secondary mb-2">{rev.comment}</p>
+
+                        {Array.isArray(rev.photoUrls) && rev.photoUrls.length > 0 && (
+                          <div className="d-flex flex-wrap gap-2 mb-2">
+                            {rev.photoUrls.map((u, idx) => {
+                              const safe = sanitizeUrl(u);
+                              if (!safe) return null;
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  className="p-0 border rounded overflow-hidden bg-light"
+                                  style={{ width: 64, height: 64 }}
+                                  onClick={() => setLightboxUrl(safe)}
+                                >
+                                  <img
+                                    src={safe}
+                                    alt="Customer review attachment"
+                                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                                    loading="lazy"
+                                  />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="text-secondary" style={{ fontSize: "0.76rem" }}>
+                          <strong>Customer:</strong> {rev.customerName || "Customer"}
+                          {rev.customerEmail ? ` (${rev.customerEmail})` : ""}
+                          {" • "}
+                          <strong>Product:</strong>{" "}
+                          {prod ? `${prod.title} (${prod.color})` : rev.productTitle || rev.productId}
+                        </div>
+                      </div>
+
+                      <div className="d-flex flex-wrap gap-2 flex-shrink-0">
+                        {rev.status !== "approved" && (
+                          <button
+                            type="button"
+                            className="btn btn-success btn-sm"
+                            disabled={busyId === rev.id}
+                            onClick={() => handleModeration(rev, "approved")}
+                          >
+                            <i className="bi bi-check2-circle me-1" /> Approve
+                          </button>
+                        )}
+                        {rev.status !== "hidden" && (
+                          <button
+                            type="button"
+                            className="btn btn-brand-outline btn-sm"
+                            disabled={busyId === rev.id}
+                            onClick={() => handleModeration(rev, "hidden")}
+                          >
+                            <i className="bi bi-eye-slash me-1" /> Hide
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-outline-danger btn-sm"
+                          disabled={busyId === rev.id}
+                          onClick={() => handleDelete(rev)}
+                        >
+                          <i className="bi bi-trash" />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </section>
+
+          {/* Photo Lightbox */}
+          {lightboxUrl && (
+            <div className="admin-modal-backdrop" onClick={() => setLightboxUrl("")}>
+              <div className="p-2 bg-white rounded shadow-lg" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
+                <img src={lightboxUrl} alt="Review attachment" className="img-fluid rounded" />
+                <div className="text-end mt-2">
+                  <button type="button" className="btn btn-brand-dark btn-sm" onClick={() => setLightboxUrl("")}>
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function AdminReviewsPage() {
+      const { AdminLayout } = window.AdminComponents;
+      return (
+        <PageErrorBoundary>
+          <AdminLayout activePage="reviews" pageTitle="Reviews">
+            <ReviewsWorkspace />
+          </AdminLayout>
+        </PageErrorBoundary>
+      );
+    }
+
+    window.__REVIEWS_MOUNTED__ = true;
+    ReactDOM.createRoot(document.getElementById("root")).render(<AdminReviewsPage />);
+  </script>
+</body>
+</html>
