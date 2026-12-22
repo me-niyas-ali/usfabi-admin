@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Activity Logs | Admin Studio</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="../shared/styles/tokens.css?v=11" rel="stylesheet" />
+  <link href="./styles/admin.css?v=11" rel="stylesheet" />
+</head>
+<body class="admin-body">
+  <div id="root">
+    <div class="admin-auth-screen">
+      <div class="admin-spinner-ring mb-3"></div>
+      <h5 class="mb-1">Loading Activity Logs</h5>
+      <p class="text-secondary small mb-0">Connecting to Firestore audit trail...</p>
+    </div>
+  </div>
+
+  <!-- Boot Error Catcher -->
+  <script>
+    (function () {
+      function showBootError(title, detail) {
+        var root = document.getElementById("root");
+        if (!root) return;
+        root.innerHTML =
+          '<div class="container py-5" style="max-width:640px;">' +
+            '<div class="editorial-card p-4 border-danger">' +
+              '<h5 class="text-danger mb-2">' + title + '</h5>' +
+              '<pre class="bg-light p-3 rounded small mb-3" style="white-space:pre-wrap;">' + detail + '</pre>' +
+              '<button class="btn btn-brand-dark btn-sm" onclick="window.location.reload()">Reload</button>' +
+            '</div>' +
+          '</div>';
+      }
+      window.addEventListener("error", function (e) {
+        if (!window.__LOGS_MOUNTED__) showBootError("Activity Logs Load Error", e.message || "Script error");
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        if (!window.__LOGS_MOUNTED__) showBootError("Module Load Error", String(e.reason?.message || e.reason));
+      });
+    })();
+  </script>
+
+  <script type="module" src="../shared/bootstrap.js?v=11"></script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+  <script type="text/babel" src="./components/AdminLayout.jsx?v=11"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    class PageErrorBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { error: null }; }
+      static getDerivedStateFromError(error) { return { error }; }
+      render() {
+        if (this.state.error) {
+          return (
+            <div className="container py-5" style={{ maxWidth: 640 }}>
+              <div className="editorial-card p-4 border-danger">
+                <h5 className="text-danger mb-2">Runtime Error on Activity Logs Page</h5>
+                <pre className="bg-light p-3 rounded small mb-3">{this.state.error.message}</pre>
+                <button className="btn btn-brand-dark btn-sm" onClick={() => window.location.reload()}>Reload</button>
+              </div>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    function categorizeAction(action = "") {
+      const a = String(action).toUpperCase();
+      if (a.includes("LOGIN")) return "Auth";
+      if (a.includes("PRODUCT") || a.includes("CATEGORY") || a.includes("BRAND")) return "Catalogue";
+      if (a.includes("INVENTORY")) return "Inventory";
+      if (a.includes("ORDER")) return "Orders";
+      if (a.includes("COUPON")) return "Coupons";
+      if (a.includes("SETTINGS") || a.includes("HOMEPAGE")) return "Settings";
+      if (a.includes("RETURN") || a.includes("REVIEW") || a.includes("NOTIFICATION")) return "Moderation";
+      return "Other";
+    }
+
+    function getActionBadgeClass(action = "") {
+      const a = String(action).toUpperCase();
+      if (a.includes("DELETE") || a.includes("CANCEL") || a.includes("REJECT")) return "status-cancelled";
+      if (a.includes("CREATE") || a.includes("APPROVE") || a.includes("VERIFIED") || a.includes("PUBLISH")) return "status-delivered";
+      if (a.includes("LOGIN")) return "status-confirmed";
+      return "status-pending";
+    }
+
+    function ActivityLogsWorkspace() {
+      const { core, showToast } = window.AdminComponents.useAdminUI();
+      const { AdminSkeleton, AdminEmptyState } = window.AdminComponents;
+      const { formatDateTime } = core.utils;
+
+      const [logs, setLogs] = useState([]);
+      const [loading, setLoading] = useState(true);
+      const [categoryFilter, setCategoryFilter] = useState("ALL");
+      const [search, setSearch] = useState("");
+
+      useEffect(() => {
+        const unsub = core.services.activityLogs.subscribeActivityLogs(
+          300,
+          (list) => {
+            setLogs(list);
+            setLoading(false);
+          },
+          () => {
+            setLoading(false);
+            showToast("Failed to load activity logs.", "error");
+          }
+        );
+        return () => unsub();
+      }, [core, showToast]);
+
+      const filteredLogs = useMemo(() => {
+        const term = search.trim().toLowerCase();
+        return logs.filter((log) => {
+          if (categoryFilter !== "ALL" && categorizeAction(log.action) !== categoryFilter) {
+            return false;
+          }
+          if (term) {
+            const metaText = JSON.stringify(log.metadata || {});
+            const hay = `${log.action || ""} ${log.adminEmail || ""} ${log.recordId || ""} ${metaText}`.toLowerCase();
+            if (!hay.includes(term)) return false;
+          }
+          return true;
+        });
+      }, [logs, categoryFilter, search]);
+
+      const handleExportCsv = () => {
+        if (filteredLogs.length === 0) return;
+        const esc = (v) => {
+          const s = String(v ?? "");
+          return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const headers = ["Timestamp", "Admin Email", "Admin UID", "Action", "Record ID", "Metadata"];
+        const rows = filteredLogs.map((l) => [
+          formatDateTime(l.timestamp),
+          l.adminEmail || "",
+          l.adminUid || "",
+          l.action || "",
+          l.recordId || "",
+          JSON.stringify(l.metadata || {})
+        ]);
+        const csv = [headers.join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `admin-activity-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${filteredLogs.length} audit log(s).`, "success");
+      };
+
+      return (
+        <div className="d-flex flex-column gap-4">
+          {/* Notice Banner */}
+          <div className="editorial-card p-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+            <div>
+              <i className="bi bi-shield-lock-fill text-warning me-2" />
+              <strong>Immutable Security Audit Trail:</strong> Activity logs are append-only in Firestore Rules — neither customers nor admins can edit or erase historical records.
+            </div>
+            <button type="button" className="btn btn-brand-outline btn-sm" onClick={handleExportCsv}>
+              <i className="bi bi-download me-1" /> Export CSV
+            </button>
+          </div>
+
+          {/* Filter Toolbar */}
+          <section className="editorial-card p-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div className="btn-group btn-group-sm flex-wrap">
+              {["ALL", "Auth", "Catalogue", "Inventory", "Orders", "Coupons", "Settings", "Moderation"].map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={`btn ${categoryFilter === cat ? "btn-brand-dark" : "btn-brand-outline"}`}
+                  onClick={() => setCategoryFilter(cat)}
+                >
+                  {cat === "ALL" ? "All" : cat}
+                </button>
+              ))}
+            </div>
+
+            <div className="input-group input-group-sm" style={{ maxWidth: 300 }}>
+              <span className="input-group-text bg-white">
+                <i className="bi bi-search text-secondary" />
+              </span>
+              <input
+                type="search"
+                className="form-control"
+                placeholder="Search action, admin, record ID..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </section>
+
+          {/* Audit Table */}
+          <section className="editorial-card overflow-hidden">
+            <div className="px-4 py-3 border-bottom small fw-semibold">
+              Showing {filteredLogs.length} of {logs.length} recent audit event(s)
+            </div>
+
+            {loading ? (
+              <div className="p-4"><AdminSkeleton rows={6} height={52} /></div>
+            ) : filteredLogs.length === 0 ? (
+              <div className="p-4">
+                <AdminEmptyState
+                  icon="bi-shield-check"
+                  title="No audit events match your filters"
+                  description="Admin sign-ins, product edits, stock adjustments, order updates, and settings changes are automatically logged here."
+                />
+              </div>
+            ) : (
+              <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0 small">
+                  <thead className="table-light">
+                    <tr>
+                      <th>Timestamp</th>
+                      <th>Administrator</th>
+                      <th>Action</th>
+                      <th>Record ID</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredLogs.map((log) => {
+                      const entries = Object.entries(log.metadata || {}).filter(
+                        ([, v]) => v !== "" && v !== null && v !== undefined
+                      );
+                      return (
+                        <tr key={log.id}>
+                          <td className="text-secondary text-nowrap">
+                            {formatDateTime(log.timestamp)}
+                          </td>
+                          <td>
+                            <div className="fw-medium">{log.adminEmail || "Admin"}</div>
+                            <div className="text-secondary font-monospace" style={{ fontSize: "0.7rem" }}>
+                              {(log.adminUid || "").slice(0, 10)}...
+                            </div>
+                          </td>
+                          <td>
+                            <span className={`status-pill ${getActionBadgeClass(log.action)}`}>
+                              {log.action}
+                            </span>
+                          </td>
+                          <td className="font-monospace text-secondary">
+                            {log.recordId || "—"}
+                          </td>
+                          <td>
+                            {entries.length === 0 ? (
+                              <span className="text-secondary">—</span>
+                            ) : (
+                              <div className="d-flex flex-wrap gap-1">
+                                {entries.map(([k, v]) => (
+                                  <span key={k} className="badge text-bg-light border text-dark fw-normal">
+                                    <strong>{k}:</strong> {String(v)}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      );
+    }
+
+    function AdminActivityLogsPage() {
+      const { AdminLayout } = window.AdminComponents;
+      return (
+        <PageErrorBoundary>
+          <AdminLayout activePage="activity-logs" pageTitle="Activity Logs">
+            <ActivityLogsWorkspace />
+          </AdminLayout>
+        </PageErrorBoundary>
+      );
+    }
+
+    window.__LOGS_MOUNTED__ = true;
+    ReactDOM.createRoot(document.getElementById("root")).render(<AdminActivityLogsPage />);
+  </script>
+</body>
+</html>
