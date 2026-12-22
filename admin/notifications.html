@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notifications | Admin Studio</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="../shared/styles/tokens.css?v=11" rel="stylesheet" />
+  <link href="./styles/admin.css?v=11" rel="stylesheet" />
+</head>
+<body class="admin-body">
+  <div id="root">
+    <div class="admin-auth-screen">
+      <div class="admin-spinner-ring mb-3"></div>
+      <h5 class="mb-1">Loading Notifications</h5>
+      <p class="text-secondary small mb-0">Connecting to Admin Studio & Firebase...</p>
+    </div>
+  </div>
+
+  <!-- Boot Error Catcher -->
+  <script>
+    (function () {
+      function showBootError(title, detail) {
+        var root = document.getElementById("root");
+        if (!root) return;
+        root.innerHTML =
+          '<div class="container py-5" style="max-width:640px;">' +
+            '<div class="editorial-card p-4 border-danger">' +
+              '<h5 class="text-danger mb-2">' + title + '</h5>' +
+              '<pre class="bg-light p-3 rounded small mb-3" style="white-space:pre-wrap;">' + detail + '</pre>' +
+              '<button class="btn btn-brand-dark btn-sm" onclick="window.location.reload()">Reload</button>' +
+            '</div>' +
+          '</div>';
+      }
+      window.addEventListener("error", function (e) {
+        if (!window.__NOTIFS_MOUNTED__) showBootError("Notifications Load Error", e.message || "Script error");
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        if (!window.__NOTIFS_MOUNTED__) showBootError("Module Load Error", String(e.reason?.message || e.reason));
+      });
+    })();
+  </script>
+
+  <script type="module" src="../shared/bootstrap.js?v=11"></script>
+  <script type="module">
+    import * as notificationService from "../shared/services/notificationService.js?v=11";
+    import * as orderService from "../shared/services/orderService.js?v=11";
+    function attachServices() {
+      if (window.AppCore && window.AppCore.services) {
+        if (!window.AppCore.services.notifications) window.AppCore.services.notifications = notificationService;
+        if (!window.AppCore.services.orders) window.AppCore.services.orders = orderService;
+      }
+      window.__NOTIF_SERVICE_FALLBACK__ = notificationService;
+      window.__ORDER_SERVICE_FALLBACK__ = orderService;
+    }
+    attachServices();
+    window.addEventListener("appcore:ready", attachServices);
+  </script>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+  <script type="text/babel" src="./components/AdminLayout.jsx?v=11"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    class PageErrorBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { error: null }; }
+      static getDerivedStateFromError(error) { return { error }; }
+      render() {
+        if (this.state.error) {
+          return (
+            <div className="container py-5" style={{ maxWidth: 640 }}>
+              <div className="editorial-card p-4 border-danger">
+                <h5 className="text-danger mb-2">Runtime Error on Notifications Page</h5>
+                <pre className="bg-light p-3 rounded small mb-3">{this.state.error.message}</pre>
+                <button className="btn btn-brand-dark btn-sm" onClick={() => window.location.reload()}>Reload</button>
+              </div>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    function NotificationsWorkspace() {
+      const { core, storeSettings, showToast, confirmAction } = window.AdminComponents.useAdminUI();
+      const { AdminSkeleton, AdminEmptyState } = window.AdminComponents;
+      const { formatCurrency, formatDateTime, isValidIndianPhone, buildWhatsAppUrl } = core.utils;
+
+      const notifApi = core.services.notifications || window.__NOTIF_SERVICE_FALLBACK__;
+      const ordersApi = core.services.orders || window.__ORDER_SERVICE_FALLBACK__;
+      const currencySymbol = storeSettings?.currencySymbol || "₹";
+
+      const [notifications, setNotifications] = useState([]);
+      const [pendingOrders, setPendingOrders] = useState([]);
+      const [loading, setLoading] = useState(true);
+
+      const [activeTab, setActiveTab] = useState("new_orders"); // new_orders | back_in_stock | price_drop | promotional
+      const [promoForm, setPromoForm] = useState({
+        title: "",
+        message: "",
+        audience: "All Customers",
+        couponCode: "",
+        ctaUrl: "./shop.html"
+      });
+      const [sendingPromo, setSendingPromo] = useState(false);
+
+      useEffect(() => {
+        const unsubNotifs = notifApi
+          ? notifApi.subscribeAllNotifications(
+              (list) => {
+                setNotifications(list);
+                setLoading(false);
+              },
+              () => setLoading(false)
+            )
+          : () => {};
+
+        const unsubOrders = ordersApi
+          ? ordersApi.subscribeAllOrders((list) => {
+              setPendingOrders(list.filter((o) => o.status === "Pending"));
+            })
+          : () => {};
+
+        return () => {
+          unsubNotifs();
+          unsubOrders();
+        };
+      }, [notifApi, ordersApi]);
+
+      const backInStockList = useMemo(
+        () => notifications.filter((n) => n.type === "back_in_stock"),
+        [notifications]
+      );
+      const priceDropList = useMemo(
+        () => notifications.filter((n) => n.type === "price_drop"),
+        [notifications]
+      );
+      const promoList = useMemo(
+        () => notifications.filter((n) => n.type === "promotional"),
+        [notifications]
+      );
+
+      const handleCreatePromo = async (e) => {
+        e.preventDefault();
+        if (!notifApi || sendingPromo) return;
+        setSendingPromo(true);
+        try {
+          await notifApi.createPromotionalNotification(promoForm);
+          setPromoForm({
+            title: "",
+            message: "",
+            audience: "All Customers",
+            couponCode: "",
+            ctaUrl: "./shop.html"
+          });
+          showToast("Promotional notification logged and ready.", "success");
+          setActiveTab("promotional");
+        } catch (err) {
+          showToast(err.message || "Failed to create promotional message.", "error");
+        } finally {
+          setSendingPromo(false);
+        }
+      };
+
+      const handleStatusChange = async (item, nextStatus) => {
+        if (!notifApi) return;
+        try {
+          await notifApi.updateNotificationStatus(item.id, nextStatus, item);
+          showToast(`Notification marked as ${nextStatus}.`, "success");
+        } catch {
+          showToast("Failed to update notification.", "error");
+        }
+      };
+
+      const handleDelete = async (item) => {
+        if (!notifApi) return;
+        const ok = await confirmAction({
+          title: "Delete Notification?",
+          message: "Remove this notification record permanently?",
+          confirmText: "Delete",
+          variant: "crimson"
+        });
+        if (!ok) return;
+        try {
+          await notifApi.deleteNotification(item.id, item);
+          showToast("Notification deleted.", "success");
+        } catch {
+          showToast("Failed to delete notification.", "error");
+        }
+      };
+
+      const renderSubscriberTable = (list, alertKind) => {
+        if (list.length === 0) {
+          return (
+            <AdminEmptyState
+              icon="bi-bell"
+              title={`No ${alertKind} requests yet`}
+              description="Customer subscriptions submitted on store/product.html will appear here automatically."
+            />
+          );
+        }
+        return (
+          <div className="editorial-card overflow-hidden">
+            <div className="table-responsive">
+              <table className="table table-hover align-middle mb-0 small">
+                <thead className="table-light">
+                  <tr>
+                    <th>Date</th>
+                    <th>Product & Colour</th>
+                    <th>Size</th>
+                    <th>Customer Contact</th>
+                    <th>Status</th>
+                    <th className="text-end">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.map((n) => {
+                    const isPhone = isValidIndianPhone(n.contact || "");
+                    const waText =
+                      n.type === "back_in_stock"
+                        ? `Hi! Great news from *${storeSettings?.storeName || "our store"}* — *${n.productTitle}* (${n.color || "Standard"}${n.size ? `, Size ${n.size}` : ""}) is back in stock!`
+                        : `Hi! Price drop alert from *${storeSettings?.storeName || "our store"}* on *${n.productTitle}* (${n.color || "Standard"}). Check it out now!`;
+                    const waUrl = isPhone ? buildWhatsAppUrl(n.contact, waText) : "";
+
+                    return (
+                      <tr key={n.id}>
+                        <td className="text-secondary text-nowrap">{formatDateTime(n.createdAt)}</td>
+                        <td>
+                          <div className="fw-semibold">{n.productTitle || n.productId}</div>
+                          <div className="text-secondary" style={{ fontSize: "0.73rem" }}>{n.color || "—"}</div>
+                        </td>
+                        <td>{n.size || "Any"}</td>
+                        <td className="fw-medium">{n.contact}</td>
+                        <td>
+                          <span className={`status-pill ${n.status === "sent" || n.status === "resolved" ? "status-delivered" : "status-pending"}`}>
+                            {n.status || "subscribed"}
+                          </span>
+                        </td>
+                        <td className="text-end">
+                          <div className="btn-group btn-group-sm">
+                            {waUrl && (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-outline-success"
+                                title="Notify via WhatsApp"
+                                onClick={() => handleStatusChange(n, "sent")}
+                              >
+                                <i className="bi bi-whatsapp" />
+                              </a>
+                            )}
+                            {n.status !== "sent" && (
+                              <button
+                                type="button"
+                                className="btn btn-outline-dark"
+                                onClick={() => handleStatusChange(n, "sent")}
+                                title="Mark as Notified"
+                              >
+                                Mark Sent
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="btn btn-outline-danger"
+                              onClick={() => handleDelete(n)}
+                              title="Delete"
+                            >
+                              <i className="bi bi-trash" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      };
+
+      return (
+        <div className="d-flex flex-column gap-4">
+          {/* KPIs */}
+          <section className="row g-3">
+            <div className="col-6 col-md-3">
+              <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => setActiveTab("new_orders")}>
+                <div className="kpi-label">New Order Alerts</div>
+                <div className="kpi-value mt-1" style={{ color: "#9A6F00" }}>{pendingOrders.length}</div>
+                <div className="text-secondary small">Pending orders</div>
+              </div>
+            </div>
+            <div className="col-6 col-md-3">
+              <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => setActiveTab("back_in_stock")}>
+                <div className="kpi-label">Back-in-Stock</div>
+                <div className="kpi-value mt-1">{backInStockList.length}</div>
+                <div className="text-secondary small">Restock waitlist requests</div>
+              </div>
+            </div>
+            <div className="col-6 col-md-3">
+              <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => setActiveTab("price_drop")}>
+                <div className="kpi-label">Price-Drop Alerts</div>
+                <div className="kpi-value mt-1">{priceDropList.length}</div>
+                <div className="text-secondary small">Shopper watchers</div>
+              </div>
+            </div>
+            <div className="col-6 col-md-3">
+              <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => setActiveTab("promotional")}>
+                <div className="kpi-label">Promotional Broadcasts</div>
+                <div className="kpi-value mt-1">{promoList.length}</div>
+                <div className="text-secondary small">Campaign logs</div>
+              </div>
+            </div>
+          </section>
+
+          {/* Promotional Message Composer */}
+          <section className="editorial-card p-4">
+            <h2 className="h5 mb-1">Create Promotional Notification</h2>
+            <p className="text-secondary small mb-3">
+              Log and publish promotional campaigns (copy into WhatsApp broadcasts or storefront announcement bars).
+            </p>
+            <form onSubmit={handleCreatePromo} className="row g-3 small">
+              <div className="col-12 col-md-4">
+                <label className="form-label fw-semibold" htmlFor="promoTitle">Headline *</label>
+                <input
+                  id="promoTitle"
+                  type="text"
+                  className="form-control form-control-sm"
+                  placeholder="e.g., Weekend Menswear Drop — 15% OFF"
+                  value={promoForm.title}
+                  onChange={(e) => setPromoForm({ ...promoForm, title: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="col-6 col-md-3">
+                <label className="form-label fw-semibold" htmlFor="promoAud">Audience</label>
+                <select
+                  id="promoAud"
+                  className="form-select form-select-sm"
+                  value={promoForm.audience}
+                  onChange={(e) => setPromoForm({ ...promoForm, audience: e.target.value })}
+                >
+                  <option>All Customers</option>
+                  <option>Repeat Buyers</option>
+                  <option>Registered Accounts</option>
+                </select>
+              </div>
+              <div className="col-6 col-md-2">
+                <label className="form-label fw-semibold" htmlFor="promoCoupon">Coupon Code</label>
+                <input
+                  id="promoCoupon"
+                  type="text"
+                  className="form-control form-control-sm text-uppercase font-monospace"
+                  placeholder="SAVE15"
+                  value={promoForm.couponCode}
+                  onChange={(e) => setPromoForm({ ...promoForm, couponCode: e.target.value.toUpperCase() })}
+                />
+              </div>
+              <div className="col-12 col-md-3">
+                <label className="form-label fw-semibold" htmlFor="promoLink">Destination Link</label>
+                <input
+                  id="promoLink"
+                  type="text"
+                  className="form-control form-control-sm font-monospace"
+                  value={promoForm.ctaUrl}
+                  onChange={(e) => setPromoForm({ ...promoForm, ctaUrl: e.target.value })}
+                />
+              </div>
+              <div className="col-12 col-md-9">
+                <input
+                  type="text"
+                  className="form-control form-control-sm"
+                  placeholder="Write your promotional message..."
+                  value={promoForm.message}
+                  onChange={(e) => setPromoForm({ ...promoForm, message: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="col-12 col-md-3">
+                <button type="submit" className="btn btn-brand-dark btn-sm w-100" disabled={sendingPromo}>
+                  <i className="bi bi-send me-1" />
+                  {sendingPromo ? "Publishing..." : "Publish Campaign"}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {/* Tabs */}
+          <div className="btn-group btn-group-sm flex-wrap align-self-start">
+            {[
+              { k: "new_orders", l: `New Orders (${pendingOrders.length})` },
+              { k: "back_in_stock", l: `Back-in-Stock (${backInStockList.length})` },
+              { k: "price_drop", l: `Price-Drop (${priceDropList.length})` },
+              { k: "promotional", l: `Promotional (${promoList.length})` }
+            ].map((t) => (
+              <button
+                key={t.k}
+                type="button"
+                className={`btn ${activeTab === t.k ? "btn-brand-dark" : "btn-brand-outline"}`}
+                onClick={() => setActiveTab(t.k)}
+              >
+                {t.l}
+              </button>
+            ))}
+          </div>
+
+          {loading ? (
+            <AdminSkeleton rows={4} height={60} />
+          ) : activeTab === "new_orders" ? (
+            pendingOrders.length === 0 ? (
+              <AdminEmptyState
+                icon="bi-check-circle"
+                title="No pending new-order alerts"
+                description="Every incoming order has been reviewed or confirmed."
+              />
+            ) : (
+              <div className="editorial-card overflow-hidden">
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 small">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Order ID</th>
+                        <th>Customer</th>
+                        <th>Payment</th>
+                        <th className="text-end">Total</th>
+                        <th className="text-end">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pendingOrders.map((o) => (
+                        <tr key={o.id}>
+                          <td className="font-monospace fw-semibold">
+                            {o.orderId || o.id}
+                            <div className="text-secondary fw-normal" style={{ fontSize: "0.72rem" }}>
+                              {formatDateTime(o.createdAt)}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="fw-semibold">{o.customerName}</div>
+                            <div className="text-secondary" style={{ fontSize: "0.73rem" }}>{o.phone}</div>
+                          </td>
+                          <td>
+                            <span className="badge text-bg-light border text-dark">{o.paymentMethod}</span>
+                            {o.paymentMethod === "UPI" && !o.paymentVerified && (
+                              <span className="badge text-bg-warning text-dark ms-1">Verify UTR</span>
+                            )}
+                          </td>
+                          <td className="text-end fw-bold">{formatCurrency(o.total, currencySymbol)}</td>
+                          <td className="text-end">
+                            <a
+                              href={`./orders.html?search=${encodeURIComponent(o.orderId || o.id)}`}
+                              className="btn btn-brand-gold btn-sm py-0 px-2"
+                            >
+                              Process Order
+                            </a>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )
+          ) : activeTab === "back_in_stock" ? (
+            renderSubscriberTable(backInStockList, "Back-in-Stock")
+          ) : activeTab === "price_drop" ? (
+            renderSubscriberTable(priceDropList, "Price-Drop")
+          ) : promoList.length === 0 ? (
+            <AdminEmptyState
+              icon="bi-megaphone"
+              title="No promotional campaigns logged yet"
+              description="Use the composer above to record promotional campaigns."
+            />
+          ) : (
+            <div className="d-flex flex-column gap-2">
+              {promoList.map((p) => (
+                <div key={p.id} className="editorial-card p-3 small d-flex justify-content-between align-items-start gap-3">
+                  <div>
+                    <div className="fw-bold fs-6">{p.title}</div>
+                    <p className="text-secondary mb-1">{p.message}</p>
+                    <div className="text-secondary" style={{ fontSize: "0.73rem" }}>
+                      Audience: <strong>{p.audience}</strong>
+                      {p.couponCode && <> • Coupon: <strong className="font-monospace">{p.couponCode}</strong></>}
+                      {" • "}Published {formatDateTime(p.createdAt)} by {p.createdBy}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-outline-danger btn-sm"
+                    onClick={() => handleDelete(p)}
+                    title="Delete"
+                  >
+                    <i className="bi bi-trash" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function AdminNotificationsPage() {
+      const { AdminLayout } = window.AdminComponents;
+      return (
+        <PageErrorBoundary>
+          <AdminLayout activePage="notifications" pageTitle="Notifications">
+            <NotificationsWorkspace />
+          </AdminLayout>
+        </PageErrorBoundary>
+      );
+    }
+
+    window.__NOTIFS_MOUNTED__ = true;
+    ReactDOM.createRoot(document.getElementById("root")).render(<AdminNotificationsPage />);
+  </script>
+</body>
+</html>
