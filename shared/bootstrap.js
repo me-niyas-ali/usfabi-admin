@@ -19,6 +19,8 @@ import * as couponService from "./services/couponService.js";
 import * as customerService from "./services/customerService.js";
 import * as storefrontService from "./services/storefrontService.js";
 import * as returnService from "./services/returnService.js";
+import * as reviewService from "./services/reviewService.js";
+import * as notificationService from "./services/notificationService.js";
 
 window.AppCore = {
   ...firebaseConfig,
@@ -41,7 +43,9 @@ window.AppCore = {
     coupons: couponService,
     customers: customerService,
     storefront: storefrontService,
-    returns: returnService
+    returns: returnService,
+    reviews: reviewService,
+    notifications: notificationService
   }
 };
 
