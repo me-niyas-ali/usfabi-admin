@@ -14,10 +14,10 @@ import { normalizeIndianPhone, sanitizeUrl } from "../utils/formatters.js";
 import { logAdminActivity } from "./activityLogService.js";
 
 export const DEFAULT_STORE_SETTINGS = {
-  storeName: "Men's Editorial Store",
+  storeName: "US.FABI",
   logoUrl: "",
   tagline: "Modern Menswear, Crafted for Everyday Confidence",
-  description: "Curated contemporary menswear delivered across India.",
+  description: "",
   whatsappNumber: "",
   contactEmail: "",
   contactPhone: "",
@@ -34,8 +34,8 @@ export const DEFAULT_STORE_SETTINGS = {
 
 export const DEFAULT_HOMEPAGE_CONTENT = {
   announcements: [
-    "Complimentary Shipping on Orders Above Free-Shipping Threshold",
-    "Cash on Delivery & Manual UPI Available Across India"
+    "",
+    ""
   ],
   includeDynamicShippingAnnouncement: true,
   hero: {
