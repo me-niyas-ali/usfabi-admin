@@ -1,10 +1,10 @@
 // shared/firebase-config.js
-// Connects both Customer Storefront and Admin Studio to the same Firebase project via CDN.
+// Connects Storefront and Admin Studio to the shared Firebase project (us-fabi-store).
+// Removed unused firebase-storage import to keep initial page loads lean.
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getStorage } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 
 export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAV7EED0T_6Ss7GBub3LcdTUjTKBOZ2uio",
@@ -18,4 +18,3 @@ export const FIREBASE_CONFIG = {
 export const app = initializeApp(FIREBASE_CONFIG);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export const storage = getStorage(app);

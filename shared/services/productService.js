@@ -13,7 +13,7 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db } from "../firebase-config.js";
-import { sanitizeUrl } from "../utils/formatters.js";
+import { sanitizeUrl, getDefaultSizesForCategory } from "../utils/formatters.js";
 import { logAdminActivity } from "./activityLogService.js";
 
 /**
@@ -129,6 +129,22 @@ export async function toggleProductActive(productId, nextIsActive, productTitle 
     action: nextIsActive ? "PRODUCT_PUBLISHED" : "PRODUCT_HIDDEN",
     recordId: productId,
     metadata: { title: productTitle, isActive: Boolean(nextIsActive) }
+  });
+}
+
+/**
+ * Toggles product featured / Trending Now status.
+ */
+export async function toggleProductFeatured(productId, nextIsFeatured, productTitle = "") {
+  await updateDoc(doc(db, "products", productId), {
+    isFeatured: Boolean(nextIsFeatured),
+    updatedAt: serverTimestamp()
+  });
+
+  await logAdminActivity({
+    action: nextIsFeatured ? "PRODUCT_FEATURED" : "PRODUCT_UNFEATURED",
+    recordId: productId,
+    metadata: { title: productTitle, isFeatured: Boolean(nextIsFeatured) }
   });
 }
 
@@ -282,9 +298,15 @@ export function parseProductsCsv(csvText = "") {
     const isActiveStr = getCol(r, "isActive").toLowerCase();
     const isFeaturedStr = getCol(r, "isFeatured").toLowerCase();
 
+    const category = getCol(r, "category") || "T-Shirts";
+    const defaultSizeObj = {};
+    if (Object.keys(sizes).length === 0) {
+      getDefaultSizesForCategory(category).forEach((s) => { defaultSizeObj[s] = 0; });
+    }
+
     return {
       title: getCol(r, "title"),
-      category: getCol(r, "category") || "T-Shirts",
+      category,
       brand: getCol(r, "brand"),
       price: Number(getCol(r, "price")) || 0,
       color: getCol(r, "color"),
@@ -293,7 +315,7 @@ export function parseProductsCsv(csvText = "") {
       fabric: getCol(r, "fabric"),
       fit: getCol(r, "fit"),
       imageUrls,
-      sizes: Object.keys(sizes).length > 0 ? sizes : { S: 0, M: 0, L: 0, XL: 0, XXL: 0 },
+      sizes: Object.keys(sizes).length > 0 ? sizes : defaultSizeObj,
       isActive: isActiveStr === "" ? true : isActiveStr === "true" || isActiveStr === "1",
       isFeatured: isFeaturedStr === "true" || isFeaturedStr === "1"
     };

@@ -425,6 +425,15 @@ export async function createOrderAtomic({
         });
       }
 
+      let userRefToUpdate = null;
+      if (saveAddressToProfile && customerId && customerId !== "GUEST" && auth.currentUser?.uid === customerId) {
+        const candidateUserRef = doc(db, "users", customerId);
+        const userSnap = await tx.get(candidateUserRef);
+        if (userSnap.exists()) {
+          userRefToUpdate = candidateUserRef;
+        }
+      }
+
       // 2. VALIDATE STOCK & COMPUTE LIVE SUBTOTAL
       const orderItems = [];
       const stockLogs = [];
@@ -584,9 +593,8 @@ export async function createOrderAtomic({
 
       tx.set(orderRef, orderDocPayload);
 
-      if (saveAddressToProfile && customerId && customerId !== "GUEST" && auth.currentUser?.uid === customerId) {
-        const userRef = doc(db, "users", customerId);
-        tx.update(userRef, {
+      if (userRefToUpdate) {
+        tx.update(userRefToUpdate, {
           name: String(customerName || "").trim(),
           phone: cleanPhone,
           address: cleanAddress,

@@ -100,6 +100,11 @@ export async function swapBrandOrder(brandA, brandB) {
     updatedAt: serverTimestamp()
   });
   await batch.commit();
+  await logAdminActivity({
+    action: "BRAND_REORDERED",
+    recordId: brandA.id,
+    metadata: { swapped: `${brandA.name} <-> ${brandB.name}` }
+  });
 }
 
 /**

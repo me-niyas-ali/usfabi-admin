@@ -10,7 +10,7 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db } from "../firebase-config.js";
-import { normalizeIndianPhone, sanitizeUrl } from "../utils/formatters.js";
+import { normalizeIndianPhone, sanitizeUrl, sanitizeLink } from "../utils/formatters.js";
 import { logAdminActivity } from "./activityLogService.js";
 
 export const DEFAULT_STORE_SETTINGS = {
@@ -33,16 +33,13 @@ export const DEFAULT_STORE_SETTINGS = {
 };
 
 export const DEFAULT_HOMEPAGE_CONTENT = {
-  announcements: [
-    "",
-    ""
-  ],
+  announcements: [],
   includeDynamicShippingAnnouncement: true,
   hero: {
     eyebrow: "NEW SEASON COLLECTION",
     headline: "Refined Essentials for the Modern Wardrobe",
-    subheadline: "Elevated cuts, breathable fabrics, and timeless menswear silhouettes.",
-    imageUrl: "https://images.unsplash.com/photo-1490578474895-699cd4e2cf59?auto=format&fit=crop&w=1600&q=80",
+    subheadline: "Elevated cuts, breathable fabrics, and timeless menswear silhouettes designed for effortless daily wear.",
+    imageUrl: "",
     primaryCtaText: "Shop Collection",
     primaryCtaLink: "./shop.html",
     secondaryCtaText: "Trending Now",
@@ -55,7 +52,7 @@ export const DEFAULT_HOMEPAGE_CONTENT = {
     description: "Discover effortless fits designed to move from weekday meetings to weekend getaways.",
     ctaText: "Explore All Styles",
     ctaLink: "./shop.html",
-    imageUrl: "https://images.unsplash.com/photo-1617137984095-74e4e5e3613f?auto=format&fit=crop&w=1200&q=80"
+    imageUrl: ""
   },
   featuredCategories: ["T-Shirts", "Shirts", "Pants", "Jeans", "Socks"],
   showTrendingNow: true,
@@ -175,12 +172,7 @@ export function subscribeHomepageContent(onData, onError) {
  * Sanitizes internal relative links (./shop.html, #trending-section) or safe https:// URLs.
  */
 function sanitizeCtaLink(link = "", fallback = "./shop.html") {
-  const trimmed = String(link || "").trim();
-  if (!trimmed) return fallback;
-  if (trimmed.startsWith("./") || trimmed.startsWith("#") || trimmed.startsWith("/")) {
-    return trimmed;
-  }
-  return sanitizeUrl(trimmed) || fallback;
+  return sanitizeLink(link, fallback);
 }
 
 export async function updateHomepageContent(rawPayload) {
@@ -206,7 +198,7 @@ export async function updateHomepageContent(rawPayload) {
       eyebrow: String(heroRaw.eyebrow || "").trim(),
       headline: String(heroRaw.headline || "").trim() || DEFAULT_HOMEPAGE_CONTENT.hero.headline,
       subheadline: String(heroRaw.subheadline || "").trim(),
-      imageUrl: sanitizeUrl(heroRaw.imageUrl || "") || DEFAULT_HOMEPAGE_CONTENT.hero.imageUrl,
+      imageUrl: sanitizeUrl(heroRaw.imageUrl || ""),
       primaryCtaText: String(heroRaw.primaryCtaText || "").trim() || "Shop Collection",
       primaryCtaLink: sanitizeCtaLink(heroRaw.primaryCtaLink, "./shop.html"),
       secondaryCtaText: String(heroRaw.secondaryCtaText || "").trim(),

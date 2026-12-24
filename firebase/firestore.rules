@@ -19,7 +19,9 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    // Validates that standard size keys never go negative or increase during checkout
+    // Validates that a specific size key never goes negative or increases during guest checkout.
+    // Note: Firestore rules do not support dynamic loops over arbitrary keys, so every standard
+    // preset key is checked explicitly and added keys are blocked by key-set equality.
     function validSizeDecrease(key) {
       return !(key in request.resource.data.sizes)
         || (
@@ -35,13 +37,18 @@ service cloud.firestore {
         && request.resource.data.sizes is map
         && request.resource.data.sizes.keys().hasAll(resource.data.sizes.keys())
         && resource.data.sizes.keys().hasAll(request.resource.data.sizes.keys())
+        && validSizeDecrease('XXS')
         && validSizeDecrease('XS')
         && validSizeDecrease('S')
         && validSizeDecrease('M')
         && validSizeDecrease('L')
         && validSizeDecrease('XL')
         && validSizeDecrease('XXL')
+        && validSizeDecrease('2XL')
         && validSizeDecrease('XXXL')
+        && validSizeDecrease('3XL')
+        && validSizeDecrease('4XL')
+        && validSizeDecrease('26')
         && validSizeDecrease('28')
         && validSizeDecrease('30')
         && validSizeDecrease('32')
@@ -50,11 +57,15 @@ service cloud.firestore {
         && validSizeDecrease('38')
         && validSizeDecrease('40')
         && validSizeDecrease('42')
-        && validSizeDecrease('Free Size');
+        && validSizeDecrease('44')
+        && validSizeDecrease('46')
+        && validSizeDecrease('Free Size')
+        && validSizeDecrease('One Size');
     }
 
     function isValidOrderCreate(orderId) {
       let data = request.resource.data;
+      let expectedTotal = data.subtotal - data.discountAmount + data.shippingFee;
       return data.keys().hasAll([
           'orderId', 'customerId', 'customerName', 'phone', 'address',
           'items', 'subtotal', 'discountAmount', 'shippingFee', 'total',
@@ -63,15 +74,18 @@ service cloud.firestore {
         ])
         && data.orderId == orderId
         && (data.customerId == 'GUEST' || (isSignedIn() && data.customerId == request.auth.uid))
-        && data.customerName is string && data.customerName.size() >= 2
-        && data.phone is string && data.phone.size() >= 10
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+        && data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 20
         && data.address is map
+        && data.address.keys().hasAll(['street', 'city', 'state', 'pinCode'])
         && data.items is list && data.items.size() > 0 && data.items.size() <= 50
         && data.paymentMethod in ['COD', 'UPI']
+        && (data.paymentMethod == 'COD' || (data.upiTransactionId is string && data.upiTransactionId.size() >= 8 && data.upiTransactionId.size() <= 30))
         && data.subtotal is number && data.subtotal > 0
-        && data.discountAmount is number && data.discountAmount >= 0
+        && data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= data.subtotal
         && data.shippingFee is number && data.shippingFee >= 0
         && data.total is number && data.total > 0
+        && data.total >= expectedTotal - 0.02 && data.total <= expectedTotal + 0.02
         && data.status == 'Pending'
         && data.restocked == false
         && data.whatsappConfirmed == false
@@ -98,8 +112,7 @@ service cloud.firestore {
     }
 
     // ORDERS
-    // resource == null on `get` allows checkout transactions to verify Order ID uniqueness
-    // without exposing any existing order to guests or other customers.
+    // Note: resource == null on `get` lets guest checkout verify Order ID uniqueness.
     match /orders/{orderId} {
       allow get: if resource == null
         || isAdmin()
@@ -114,7 +127,10 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid)
-        && request.resource.data.role == 'customer';
+        && request.resource.data.role == 'customer'
+        && request.resource.data.keys().hasOnly([
+          'name', 'email', 'phone', 'role', 'wishlist', 'address', 'createdAt', 'updatedAt'
+        ]);
       allow update: if isAdmin()
         || (
           isOwner(uid)
@@ -161,7 +177,9 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.rating is int
         && request.resource.data.rating >= 1
-        && request.resource.data.rating <= 5;
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() >= 5;
       allow update, delete: if isAdmin();
     }
 
@@ -170,7 +188,9 @@ service cloud.firestore {
       allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
       allow create: if isSignedIn()
         && request.resource.data.customerId == request.auth.uid
-        && request.resource.data.status == 'Requested';
+        && request.resource.data.status == 'Requested'
+        && request.resource.data.refundAmount == 0
+        && request.resource.data.refundStatus in ['Not Applicable', 'Pending'];
       allow update, delete: if isAdmin();
     }
 
@@ -188,19 +208,32 @@ service cloud.firestore {
     }
 
     // NOTIFICATIONS
+    // Public read enabled strictly for published promotional broadcasts so the storefront can display them.
     match /notifications/{notificationId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow read: if isAdmin()
+        || (resource.data.type == 'promotional' && resource.data.status == 'sent')
+        || (isSignedIn() && resource.data.customerId == request.auth.uid);
       allow create: if isAdmin()
         || (
           request.resource.data.type in ['back_in_stock', 'price_drop']
           && request.resource.data.status == 'subscribed'
+          && request.resource.data.contact is string
+          && request.resource.data.contact.size() >= 5
+          && request.resource.data.productId is string
+          && (
+            request.resource.data.customerId == 'GUEST'
+            || (isSignedIn() && request.resource.data.customerId == request.auth.uid)
+          )
         );
       allow update, delete: if isAdmin();
     }
 
     // ACTIVITY LOGS (Immutable audit trail; admin create/read only)
     match /activity_logs/{logId} {
-      allow read, create: if isAdmin();
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.timestamp == request.time;
       allow update, delete: if false;
     }
   }

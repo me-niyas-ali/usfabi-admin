@@ -1,10 +1,11 @@
 // shared/bootstrap.js
-// Loads shared ES modules once per HTML page and exposes window.AppCore for React JSX scripts.
+// Optional single-entry module attaching window.AppCore for debugging or external scripts.
 
 import * as firebaseConfig from "./firebase-config.js";
 import * as formatters from "./utils/formatters.js";
 import * as validators from "./utils/validators.js";
 import * as whatsapp from "./utils/whatsapp.js";
+import * as dom from "./utils/dom.js";
 import * as settingsService from "./services/settingsService.js";
 import * as activityLogService from "./services/activityLogService.js";
 import * as authService from "./services/authService.js";
@@ -24,11 +25,7 @@ import * as notificationService from "./services/notificationService.js";
 
 window.AppCore = {
   ...firebaseConfig,
-  utils: {
-    ...formatters,
-    ...validators,
-    ...whatsapp
-  },
+  utils: { ...formatters, ...validators, ...whatsapp, ...dom },
   services: {
     settings: settingsService,
     activityLogs: activityLogService,

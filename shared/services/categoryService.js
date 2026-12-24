@@ -138,6 +138,11 @@ export async function swapCategoryOrder(catA, catB) {
     updatedAt: serverTimestamp()
   });
   await batch.commit();
+  await logAdminActivity({
+    action: "CATEGORY_REORDERED",
+    recordId: catA.id,
+    metadata: { swapped: `${catA.name} <-> ${catB.name}` }
+  });
 }
 
 /**

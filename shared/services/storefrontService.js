@@ -222,6 +222,31 @@ export async function subscribeProductAlert({
   return docRef.id;
 }
 
+/**
+ * Subscribes to published promotional broadcasts for display on the storefront.
+ * Fails silently if Firestore rules have not yet been deployed with public read access.
+ */
+export function subscribePromotionalNotifications(onData) {
+  const q = query(
+    collection(db, "notifications"),
+    where("type", "==", "promotional"),
+    where("status", "==", "sent")
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (toDate(b.createdAt)?.getTime() || 0) - (toDate(a.createdAt)?.getTime() || 0));
+      onData(items);
+    },
+    () => {
+      // Old rules deny unauthenticated promotional reads; degrade gracefully
+      onData([]);
+    }
+  );
+}
+
 // =========================================================================
 // 4. LocalStorage Cart, Guest Wishlist Sync & Recently Viewed
 // =========================================================================
